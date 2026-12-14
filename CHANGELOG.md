@@ -5,6 +5,9 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Added:
+- VPN check with a security guard (Settings → Live feed, off until switched on). Every two minutes the dashboard asks ipinfo.io which internet provider its traffic leaves through, so it works with any VPN on its machine or the router, Docker containers included. Your home provider, set once with "This is my home connection" or by typing its name, means the VPN is down: the guard in the data center is gone, a red light spins, the sign flashes red, and the live feed and the problem banners say so. Any other provider means it is on. With the VPN in a gluetun container (only the download client behind it), choose gluetun instead: the dashboard asks gluetun's control server, with an API key that may only read, whether the VPN runs and which address it has; gluetun's address being the dashboard's own counts as down, as that is a leak. A test setup with ProtonVPN is in `extras/gluetun`. Only the provider and country are kept, never an address.
+
 ## 0.5.4 - 2026-12-14
 
 Plex, free seating and the projector are by Curbob: thank you!
