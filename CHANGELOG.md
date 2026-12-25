@@ -5,6 +5,8 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-25
+
 Added:
 - **Winter edition** of the office (Settings → Look): a snowy forest at dusk around the room, falling snow, a snowman, snow on the walls and winter in the windows, light strings, a Christmas tree with ornaments, lights and presents in the break room, and a bobble, Santa or fur hat for everyone. Off unless you switch it on: always, or every year between two dates you pick (December 1 to January 6 unless changed). Open pages change by themselves on the day. Add `?winter` to the office's address to have a look first.
 
