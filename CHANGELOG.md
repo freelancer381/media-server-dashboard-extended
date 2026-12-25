@@ -5,6 +5,8 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-25
+
 Added:
 - Four more seasonal editions of the office. Each comes by itself every year; other dates, always or off: Settings → Look. Winter stays as it is, with New Year in the middle of it.
 - **New Year** (December 30 to January 1): fireworks over the snowy forest, most of them right after midnight, balloons, confetti, party hats, and a wall clock that counts down the last hour of the year. Preview: add `?newyear` to the office's address.
