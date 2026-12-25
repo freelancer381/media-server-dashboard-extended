@@ -25,6 +25,8 @@ All of them with the made-up data of `python3 server.py --demo`.
 
 <p align="center"><img src="docs/screenshots/office-winter.jpg" alt="The office in the winter edition: a snowy forest around it, a snowman, a Christmas tree and everyone in winter hats" width="100%"></p>
 
+<p align="center"><img src="docs/screenshots/office-halloween.jpg" alt="The office in the Halloween edition: an autumn forest with bats and ghosts, gravestones, pumpkins, a cauldron and everyone in costume" width="100%"></p>
+
 <p align="center"><img src="docs/screenshots/phone-stats.jpg" alt="The statistics on a phone" width="32%"> <img src="docs/screenshots/phone-dashboard.jpg" alt="The dashboard on a phone" width="32%"></p>
 
 ## Features
@@ -32,7 +34,9 @@ All of them with the made-up data of `python3 server.py --demo`.
 - **Dashboard** (`/dashboard`, top right in the office): live graphs for CPU, memory, network and downloads, which services are up (hover one to see what's wrong), the SABnzbd queue, storage, recently added movies and shows, and what's coming up in the next 14 days.
 - **Office** (`/`, the start page; Settings → Account can open the dashboard after signing in instead): the apps sit at their desks while they're working and wander off to the break room when they're idle. Custom apps join as extra staff.
 - **Live feed** in the office: what the apps do shows up as a chat and as a speech bubble above the worker ("Radarr: imported Dune (2021) in Bluray-2160p"). It comes from the apps' webhooks and from what the dashboard notices itself, pushed live over Server-Sent Events.
-- **Winter edition** (Settings → Look): snow and a snowy forest around the office, a Christmas tree with ornaments and lights, light strings and winter hats for everyone. It comes by itself every year from December 1 to January 6; pick other dates, keep it on all year or switch it off. Add `?winter` to the office's address to have a look.
+- **Seasonal editions** of the office (Settings → Look). Each comes by itself every year; pick other dates, keep one on all year or switch it off.
+  - **Halloween** (October 18 to November 1): a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron and costumes for everyone. Preview: add `?halloween` to the office's address.
+  - **Winter** (December 1 to January 6): snow and a snowy forest, a Christmas tree with ornaments and lights, light strings and winter hats for everyone. Preview: `?winter`.
 - **Panic:** if the Proxmox host can't be reached, the server in the office catches fire and the staff run around shouting until it answers again.
 - **Posters** open the title in Plex or Jellyfin (or Radarr/Sonarr); workers open their app.
 - **Team board (gamification):** XP, levels and badges for every worker, today's numbers, a leaderboard and the days without errors. Can be switched off.

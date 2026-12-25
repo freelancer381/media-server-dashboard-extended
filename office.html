@@ -538,7 +538,7 @@ function monstera(x, z, s = 1) {
 }
 const beforeCorner = scene.children.length;
 monstera(11.2, -8.2, 1.2);
-const cornerPlant = scene.children.slice(beforeCorner);  // makes room for the Christmas tree in winter
+const cornerPlant = scene.children.slice(beforeCorner);  // makes room for the Christmas tree or the cauldron
 bush(-11.3, -5.6); snake(-0.95, -8.5, 0.7); bush(11.2, 8.2, 1.1); snake(-0.2, 8.4, 1.1); monstera(11.3, 1.4, 0.9); bush(-11.3, 3.4, 0.8);
 
 // ---------- break room ----------
@@ -1213,8 +1213,8 @@ function breakSpots(n) {
 }
 const breakOf = (p) => p.brk || COFFEE[p.i % COFFEE.length];
 
-function hairdo(head, s) {
-  const hair = s.hair, hat = winter || s.extra === 'beanie' || s.extra === 'cap';
+function hairdo(p) {
+  const { head, s } = p, hair = s.hair, hat = edition ? edition.covers(p) : s.extra === 'beanie' || s.extra === 'cap';
   if (hat) {
     // only the hair below the hat shows: a band round the back and sides, and sideburns
     const under = ball(0.29, hair, 0, -0.02, -0.05, head);
@@ -1286,7 +1286,7 @@ function accessory(p) {
     for (const sx of [-0.065, 0.065]) { const w = add(cached('bow', () => new THREE.ConeGeometry(0.065, 0.11, 4)), '#e8473c', sx, 1.13, 0.17, p.body); w.rotation.z = sx > 0 ? Math.PI / 2 : -Math.PI / 2; }
     ball(0.028, '#c0302a', 0, 1.13, 0.185, p.body);
   }
-  if (winter) { winter.hat(p); return; }  // everyone wears a winter hat instead of their own
+  if (edition) { edition.hat(p); return; }  // everyone wears the season's hat instead of their own
   if (s.extra === 'beanie') {
     // knitted beanie pulled down over the hair: a dome, a folded ribbed brim and a pom-pom
     const dome = ball(0.315, '#f2c94c', 0, 0.1, -0.03, head); dome.scale.set(1, 0.92, 1.02);
@@ -1377,7 +1377,7 @@ function makePerson(name, i) {
   smile.rotation.z = Math.PI;
   smile.castShadow = false;
   smile.userData.noOutline = true;
-  hairdo(head, s);
+  hairdo(p);
   accessory(p);
   // things they hold on a break
   p.cup = group(0, -0.3, 0.06, p.elbowR);
@@ -1779,9 +1779,10 @@ function updateBanner(d) {
     }
   }
 }
-// The winter edition (Settings → Look, or ?winter to preview it): its scenery is only loaded when it is on.
-let winter = null, look = null, latest = null;
-const lookOf = (d) => new URLSearchParams(location.search).has('winter') || d.season === 'winter' ? 'winter' : 'plain';
+// The seasonal editions (Settings → Look, or ?winter and ?halloween to preview them): their scenery is only loaded when one is on.
+const EDITIONS = ['winter', 'halloween'];
+let edition = null, look = null, latest = null;
+const lookOf = (d) => { const q = new URLSearchParams(location.search); return EDITIONS.find((e) => q.has(e)) || (EDITIONS.includes(d.season) ? d.season : 'plain'); };
 function chooseLook(d) {
   if (look) {
     if (lookOf(d) !== look) location.reload();  // the season began or ended while the page was open
@@ -1790,8 +1791,8 @@ function chooseLook(d) {
   look = lookOf(d);
   if (look === 'plain') return true;
   latest = d;
-  import('/winter.js').then((m) => { winter = m.start({ THREE, scene, camera, controls, host, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED }); })
-    .catch((e) => console.error('winter edition:', e))  // then the office as it always is
+  import(`/${look}.js`).then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED }); })
+    .catch((e) => console.error(look, 'edition:', e))  // then the office as it always is
     .finally(() => { const now = latest; latest = null; render(now); });
   return false;
 }
@@ -2215,7 +2216,7 @@ function frame() {
   rally(t);
   animateDataCenter(dt);
   animateFire(t, dt);
-  if (winter) winter.tick(t, dt);
+  if (edition) edition.tick(t, dt);
   const now = new Date();
   const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   if (hhmm !== clockFace.shown) { clockFace.shown = hhmm; clockFace.redraw(hhmm); }

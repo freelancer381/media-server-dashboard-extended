@@ -184,19 +184,9 @@ nav button.dirty::after { content: ' •'; color: #9cc4ff; }
   </section>
 
   <section class="glass" data-step="Look" id="s-look">
-    <h2>Winter edition</h2>
-    <p>The office in winter: snow and a snowy forest around it, a Christmas tree with ornaments and lights, and winter hats for everyone. <a href="/?winter" target="_blank" rel="noopener" style="color:var(--s1)">Preview it ↗</a></p>
-    <div class="radio">
-      <label class="check"><input type="radio" name="season" value="off"> Off</label>
-      <label class="check"><input type="radio" name="season" value="auto"> Automatically, every year</label>
-      <label class="check"><input type="radio" name="season" value="on"> Always on</label></div>
-    <div id="seasonBox" class="body" hidden>
-      <div class="row auto-row">
-        <label class="inline">from <select id="sfDay" aria-label="First day"></select><select id="sfMonth" aria-label="First month"></select></label>
-        <label class="inline">to <select id="stDay" aria-label="Last day"></select><select id="stMonth" aria-label="Last month"></select></label>
-      </div>
-      <p class="hint">Both days included; the range may run over New Year. The server's date counts, and open pages change by themselves.</p>
-    </div>
+    <h2>Seasonal editions</h2>
+    <p>The office dresses up by itself at certain times of the year. The server's date counts, both days are included, a range may run over New Year, and open pages change by themselves.</p>
+    <div id="editions" class="body"></div>
   </section>
 
   <section class="glass" data-step="Start page" id="s-home">
@@ -665,10 +655,21 @@ const saveUpdSettings = () => api('/api/update/settings', { auto: $('updAuto').c
 $('updAuto').addEventListener('change', saveUpdSettings);
 $('updHour').addEventListener('change', saveUpdSettings);
 
-// ---------- winter edition ----------
+// ---------- seasonal editions ----------
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const two = (n) => String(n).padStart(2, '0');
-for (const id of ['sf', 'st']) {
+const EDITIONS = [  // key in the settings, name, preview, about
+  ['halloween', 'Halloween', 'halloween', 'A moonlit autumn forest with bats, ghosts, gravestones and glowing pumpkins, a bubbling cauldron, and costumes for everyone.'],
+  ['season', 'Winter', 'winter', 'Snow and a snowy forest around the office, a Christmas tree with ornaments and lights, and winter hats for everyone.'],
+];
+$('editions').innerHTML = EDITIONS.map(([key, name, preview, about]) => `<div class="app edition" data-key="${key}" role="group" aria-label="${name} edition">
+  <b class="title">${name} edition</b>
+  <p class="hint">${about} <a href="/?${preview}" target="_blank" rel="noopener" style="color:var(--s1)">Preview it ↗</a></p>
+  <div class="radio">${[['off', 'Off'], ['auto', 'Automatically, every year'], ['on', 'Always on']].map(([v, l]) => `<label class="check"><input type="radio" name="${key}" value="${v}"> ${l}</label>`).join('')}</div>
+  <div id="${key}Box" class="row auto-row" hidden>
+    ${[['F', 'from', 'First'], ['T', 'to', 'Last']].map(([s, l, a]) => `<label class="inline">${l} <select id="${key}${s}Day" aria-label="${name}: ${a} day"></select><select id="${key}${s}Month" aria-label="${name}: ${a} month"></select></label>`).join('')}
+  </div></div>`).join('');
+for (const id of EDITIONS.flatMap(([key]) => [key + 'F', key + 'T'])) {
   $(id + 'Month').innerHTML = MONTHS.map((m, i) => `<option value="${two(i + 1)}">${m}</option>`).join('');
   // as many days as the month has (February 29 counts)
   $(id + 'Month').addEventListener('change', () => setMonthDay(id, monthDay(id)));
@@ -681,9 +682,11 @@ function setMonthDay(id, md) {
 }
 const monthDay = (id) => $(id + 'Month').value + '-' + ($(id + 'Day').value || '01');
 const mdText = (md) => `${+md.slice(3)} ${MONTHS[+md.slice(0, 2) - 1]}`;
-const seasonMode = () => (document.querySelector('input[name=season]:checked') || {}).value || 'off';
-const syncSeason = () => { $('seasonBox').hidden = seasonMode() !== 'auto'; };
-document.querySelectorAll('input[name=season]').forEach((r) => r.addEventListener('change', syncSeason));
+const editionMode = (key) => (document.querySelector(`input[name=${key}]:checked`) || {}).value || 'off';
+const edition = (key) => ({ mode: editionMode(key), from: monthDay(key + 'F'), to: monthDay(key + 'T') });
+const syncEdition = (key) => { $(key + 'Box').hidden = editionMode(key) !== 'auto'; };
+const editionText = (e) => e.mode === 'auto' ? `every year from ${mdText(e.from)} to ${mdText(e.to)}` : e.mode === 'on' ? 'always on' : 'off';
+for (const [key] of EDITIONS) document.querySelectorAll(`input[name=${key}]`).forEach((r) => r.addEventListener('change', () => syncEdition(key)));
 
 // ---------- load and save ----------
 function load(c) {
@@ -693,9 +696,11 @@ function load(c) {
   $('s-token').dataset.skip = '1';
   if (!c.setup_done) $('s-token').removeAttribute('data-skip');
   $('title').value = c.title;
-  const sea = c.season || { mode: 'off', from: '12-01', to: '01-06' };
-  document.querySelector(`input[name=season][value=${['auto', 'on'].includes(sea.mode) ? sea.mode : 'off'}]`).checked = true;
-  setMonthDay('sf', sea.from); setMonthDay('st', sea.to); syncSeason();
+  for (const [key] of EDITIONS) {
+    const e = c[key];
+    document.querySelector(`input[name=${key}][value=${e.mode}]`).checked = true;
+    setMonthDay(key + 'F', e.from); setMonthDay(key + 'T', e.to); syncEdition(key);
+  }
   document.querySelector(`input[name=landing][value=${c.landing === 'dashboard' ? 'dashboard' : 'office'}]`).checked = true;
   $('user').value = c.user;
   $('sessionsRow').hidden = !c.setup_done;
@@ -756,7 +761,7 @@ function collect() {
   const pveOn = $('pveOn').checked;
   return {
     title: $('title').value.trim(), landing: (document.querySelector('input[name=landing]:checked') || {}).value || 'office',
-    season: { mode: seasonMode(), from: monthDay('sf'), to: monthDay('st') }, user: $('user').value.trim(), password: $('pw').value, current_password: $('curPw').value,
+    season: edition('season'), halloween: edition('halloween'), user: $('user').value.trim(), password: $('pw').value, current_password: $('curPw').value,
     domain: addrMode() === 'ip' ? '' : $('domain').value.trim(), behind_proxy: addrMode() === 'proxy', tls: document.querySelector('input[name=tls]:checked').value, ip_access: $('ipAccess').checked,
     proxmox: pveOn ? pveInput() : {},
     // Without a successful connection test the lists aren't shown; keep what was saved instead of clearing it.
@@ -780,7 +785,7 @@ function renderSummary() {
     ['Apps', on.join(', ') || 'none'],
     ['Live feed', `gamification ${d.game.enabled ? 'on' : 'off'}${d.new_webhook_token ? ' · new webhook address' : ''}`],
     ['After signing in', d.landing === 'dashboard' ? 'the dashboard' : 'the office'],
-    ['Winter edition', d.season.mode === 'auto' ? `every year from ${mdText(d.season.from)} to ${mdText(d.season.to)}` : d.season.mode === 'on' ? 'always on' : 'off'],
+...EDITIONS.map(([key, name]) => [name + ' edition', editionText(d[key])]),
     ['Start page', d.home.enabled ? `${d.home.side === 'left' ? 'left' : 'right'} of the office · ${d.home.layout === 'table' ? 'table' : 'tiles'} · ${d.home.tiles.length} tile(s)` : 'off'],
   ];
   $('summary').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
@@ -795,7 +800,7 @@ function snapshot() { const d = collect(); delete d.current_password; return Obj
 function changedTabs() {
   if (!saved) return new Set();
   const now = snapshot();
-  return new Set(Object.keys(now).filter((k) => now[k] !== saved[k]).map((k) => k === 'season' ? 's-look' : FIELD_TABS[k]).filter(Boolean));
+  return new Set(Object.keys(now).filter((k) => now[k] !== saved[k]).map((k) => EDITIONS.some(([key]) => key === k) ? 's-look' : FIELD_TABS[k]).filter(Boolean));
 }
 function markDirty() {
   if (!cfg || !cfg.setup_done || !saved) return;

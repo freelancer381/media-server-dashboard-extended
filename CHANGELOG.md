@@ -5,6 +5,9 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Added:
+- Halloween edition of the office: a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron, cobwebs, and a costume for everyone. It comes by itself every year from October 18 to November 1; other dates, always or off: Settings → Look. Add `?halloween` to the office's address for a preview.
+
 ## 1.0.1 - 2026-12-25
 
 Changed:

@@ -196,7 +196,7 @@ DL_NAMES = {a["name"] for a in DOWNLOADERS}
 
 PAGES = {"/": "office.html", "/dashboard": "index.html", "/stats": "stats.html"}  # the office is the start; the dashboard on request
 # Served without a sign-in: browsers fetch a web app's manifest and icons without the login cookie.
-STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), "/winter.js": ("winter.js", "text/javascript; charset=utf-8"), "/icon-180.png": ("icons/icon-180.png", "image/png"),
+STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), **{f"/{n}.js": (f"{n}.js", "text/javascript; charset=utf-8") for n in ("scenery", "winter", "halloween")}, "/icon-180.png": ("icons/icon-180.png", "image/png"),
           "/icon-192.png": ("icons/icon-192.png", "image/png"), "/icon-512.png": ("icons/icon-512.png", "image/png"),
           "/icon-maskable-512.png": ("icons/icon-maskable-512.png", "image/png")}
 MANIFEST = {"name": "Media Server Dashboard", "short_name": "Dashboard", "start_url": "/?app", "scope": "/", "display": "fullscreen",
@@ -1762,8 +1762,10 @@ def stats_payload(rng):
     }
 
 
-# ---------- the winter edition of the office: always, never, or between two dates of the year ----------
-SEASON_DEFAULT = {"mode": "auto", "from": "12-01", "to": "01-06"}
+# ---------- the seasonal editions of the office: always, never, or between two dates of the year ----------
+# Where two dates overlap, the first one listed here counts.
+SEASONS = {"halloween": {"mode": "auto", "from": "10-18", "to": "11-01"}, "winter": {"mode": "auto", "from": "12-01", "to": "01-06"}}
+SEASON_KEYS = {"halloween": "halloween", "winter": "season"}  # in config.json; "season" is from when there was only winter
 
 
 def month_day(text, default):
@@ -1774,29 +1776,33 @@ def month_day(text, default):
         return default
 
 
-def season_settings(v):
-    v = v if isinstance(v, dict) else {}
-    return {"mode": v.get("mode") if v.get("mode") in ("off", "auto", "on") else SEASON_DEFAULT["mode"],
-            "from": month_day(v.get("from"), SEASON_DEFAULT["from"]), "to": month_day(v.get("to"), SEASON_DEFAULT["to"])}
+def season_settings(v, name="winter"):
+    v, default = v if isinstance(v, dict) else {}, SEASONS[name]
+    return {"mode": v.get("mode") if v.get("mode") in ("off", "auto", "on") else default["mode"],
+            "from": month_day(v.get("from"), default["from"]), "to": month_day(v.get("to"), default["to"])}
 
 
-def saved_season(cfg):
+def saved_season(cfg, name="winter"):
     """The saved choice. 1.0.0 wrote "off" with every save, whether anyone had chosen it or not: without the
     "chosen" mark an "off" means nobody did, and the default applies."""
-    v = cfg.get("season")
+    v = cfg.get(SEASON_KEYS[name])
     if isinstance(v, dict) and v.get("mode") == "off" and not v.get("chosen"):
         v = None
-    return season_settings(v)
+    return season_settings(v, name)
 
 
-def season(v, today=None):
-    """"winter" or "". Both dates count; a range may run over New Year (December 1 to January 6)."""
-    v = season_settings(v)
-    if v["mode"] != "auto":
-        return "winter" if v["mode"] == "on" else ""
+def season(cfg, today=None):
+    """The edition for today, or "". Both dates count; a range may run over New Year (December 1 to January 6).
+    One whose dates include today comes before one that is always on."""
     day = today or datetime.now().strftime("%m-%d")
-    inside = v["from"] <= day <= v["to"] if v["from"] <= v["to"] else day >= v["from"] or day <= v["to"]
-    return "winter" if inside else ""
+    always = ""
+    for name in SEASONS:
+        v = saved_season(cfg, name)
+        if v["mode"] == "auto" and (v["from"] <= day <= v["to"] if v["from"] <= v["to"] else day >= v["from"] or day <= v["to"]):
+            return name
+        if v["mode"] == "on":
+            always = always or name
+    return always
 
 
 def payload():
@@ -1810,7 +1816,7 @@ def payload():
     return json.dumps({
         "title": TITLE, "now": int(time.time() * 1000), "alerts": issues, "hidden_alerts": hidden, "history": {k: list(v) for k, v in history.items()},
         "upcoming": upcoming, **body, "services": services, "sab": sab, "home": home_payload(),
-        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(saved_season(CONFIG)),
+        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(CONFIG),
     })
 
 
@@ -2106,7 +2112,7 @@ def public_config():
         "caddy": bool(c.get("caddy_site_file") or c.get("caddy_managed")), "lan": state["network"].get("lan", ""), "port": PORT, "docker": MODE == "docker",
         "proxmox": {"url": p.get("url", ""), "node": p.get("node", ""), "token_id": p.get("token_id", ""), "has_secret": bool(p.get("token_secret")),
                     "verify_tls": p.get("verify_tls", True), "ca_file": p.get("ca_file", "")},
-        "storages": STORAGES, "watch_guests": WATCH_GUESTS, "season": saved_season(c),
+        "storages": STORAGES, "watch_guests": WATCH_GUESTS, **{key: saved_season(c, name) for name, key in SEASON_KEYS.items()},
         "apps": {k: {"enabled": bool(a.get("url")) and a.get("enabled", True), "url": a.get("url", ""), "web_url": a.get("web_url", ""), "username": a.get("username", ""),
                      "has_key": bool(a.get("api_key")), "verify_tls": a.get("verify_tls", True)}
                  for k, a in ((k, (c.get("apps") or {}).get(k) or {}) for k in BUILTIN)},
@@ -2229,10 +2235,11 @@ def build_config(req):
     c["game"] = {"enabled": bool((req.get("game") or {}).get("enabled", True))}
     c["title"] = (req.get("title") or "").strip()[:80] or "Media Server Dashboard"
     c["landing"] = "dashboard" if req.get("landing") == "dashboard" else "office"  # what opens after signing in
-    if "season" in req:
-        c["season"] = {**season_settings(req["season"]), "chosen": True}
-    elif old.get("season"):
-        c["season"] = old["season"]
+    for name, key in SEASON_KEYS.items():
+        if key in req:
+            c[key] = {**season_settings(req[key], name), "chosen": True}
+        elif old.get(key):
+            c[key] = old[key]
 
     user = (req.get("user") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9._@-]{2,64}", user):
