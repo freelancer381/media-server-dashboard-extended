@@ -1763,7 +1763,7 @@ def stats_payload(rng):
 
 
 # ---------- the winter edition of the office: always, never, or between two dates of the year ----------
-SEASON_DEFAULT = {"mode": "off", "from": "12-01", "to": "01-06"}
+SEASON_DEFAULT = {"mode": "auto", "from": "12-01", "to": "01-06"}
 
 
 def month_day(text, default):
@@ -1776,8 +1776,17 @@ def month_day(text, default):
 
 def season_settings(v):
     v = v if isinstance(v, dict) else {}
-    return {"mode": v.get("mode") if v.get("mode") in ("off", "auto", "on") else "off",
+    return {"mode": v.get("mode") if v.get("mode") in ("off", "auto", "on") else SEASON_DEFAULT["mode"],
             "from": month_day(v.get("from"), SEASON_DEFAULT["from"]), "to": month_day(v.get("to"), SEASON_DEFAULT["to"])}
+
+
+def saved_season(cfg):
+    """The saved choice. 1.0.0 wrote "off" with every save, whether anyone had chosen it or not: without the
+    "chosen" mark an "off" means nobody did, and the default applies."""
+    v = cfg.get("season")
+    if isinstance(v, dict) and v.get("mode") == "off" and not v.get("chosen"):
+        v = None
+    return season_settings(v)
 
 
 def season(v, today=None):
@@ -1801,7 +1810,7 @@ def payload():
     return json.dumps({
         "title": TITLE, "now": int(time.time() * 1000), "alerts": issues, "hidden_alerts": hidden, "history": {k: list(v) for k, v in history.items()},
         "upcoming": upcoming, **body, "services": services, "sab": sab, "home": home_payload(),
-        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(CONFIG.get("season")),
+        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(saved_season(CONFIG)),
     })
 
 
@@ -2097,7 +2106,7 @@ def public_config():
         "caddy": bool(c.get("caddy_site_file") or c.get("caddy_managed")), "lan": state["network"].get("lan", ""), "port": PORT, "docker": MODE == "docker",
         "proxmox": {"url": p.get("url", ""), "node": p.get("node", ""), "token_id": p.get("token_id", ""), "has_secret": bool(p.get("token_secret")),
                     "verify_tls": p.get("verify_tls", True), "ca_file": p.get("ca_file", "")},
-        "storages": STORAGES, "watch_guests": WATCH_GUESTS, "season": season_settings(c.get("season")),
+        "storages": STORAGES, "watch_guests": WATCH_GUESTS, "season": saved_season(c),
         "apps": {k: {"enabled": bool(a.get("url")) and a.get("enabled", True), "url": a.get("url", ""), "web_url": a.get("web_url", ""), "username": a.get("username", ""),
                      "has_key": bool(a.get("api_key")), "verify_tls": a.get("verify_tls", True)}
                  for k, a in ((k, (c.get("apps") or {}).get(k) or {}) for k in BUILTIN)},
@@ -2220,7 +2229,10 @@ def build_config(req):
     c["game"] = {"enabled": bool((req.get("game") or {}).get("enabled", True))}
     c["title"] = (req.get("title") or "").strip()[:80] or "Media Server Dashboard"
     c["landing"] = "dashboard" if req.get("landing") == "dashboard" else "office"  # what opens after signing in
-    c["season"] = season_settings(req["season"] if "season" in req else old.get("season"))
+    if "season" in req:
+        c["season"] = {**season_settings(req["season"]), "chosen": True}
+    elif old.get("season"):
+        c["season"] = old["season"]
 
     user = (req.get("user") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9._@-]{2,64}", user):

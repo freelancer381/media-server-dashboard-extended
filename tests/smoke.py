@@ -171,7 +171,8 @@ def main():
         s, _, d = c.req("GET", "/manifest.webmanifest", headers={"Cookie": ""})
         check(s == 200 and json.loads(d)["display"] == "fullscreen", "the web app manifest is public")
         check(c.req("GET", "/kiosk.js", headers={"Cookie": ""})[0] == 200 and c.req("GET", "/icon-192.png", headers={"Cookie": ""})[0] == 200, "and so are its script and icons")
-        check(c.req("GET", "/winter.js")[0] == 200 and json.loads(c.req("GET", "/api/data")[2])["season"] == "", "the winter edition is there, and off by default")
+        check(c.req("GET", "/winter.js")[0] == 200 and json.loads(c.req("GET", "/setup/config")[2])["season"] == {"mode": "auto", "from": "12-01", "to": "01-06"},
+              "the winter edition is there, from December 1 to January 6 unless changed")
 
         check(c.req("POST", "/api/alerts/snooze", {"key": "Memory|Memory is running low", "for": "1d"})[0] == 200, "a problem can be hidden for a day")
         check(c.req("POST", "/api/alerts/snooze", {"key": "Memory|Memory is running low", "for": "1d"}, headers={"Cookie": ""})[0] == 401, "but only when signed in")

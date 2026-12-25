@@ -359,17 +359,25 @@ class Season(unittest.TestCase):
         one = {"mode": "auto", "from": "12-24", "to": "12-24"}
         self.assertEqual([bool(server.season(one, d)) for d in ("12-23", "12-24", "12-25")], [False, True, False])
 
-    def test_off_by_default_and_always(self):
-        self.assertEqual([server.season(v, "12-24") for v in (None, {}, {"mode": "off"}, {"mode": "sometimes"})], ["", "", "", ""])
+    def test_on_by_itself_off_and_always(self):
+        self.assertEqual([server.season(None, d) for d in ("11-30", "12-01", "01-06", "01-07")], ["", "winter", "winter", ""])  # nothing set
+        self.assertEqual(server.season({"mode": "off"}, "12-24"), "")
         self.assertEqual(server.season({"mode": "on"}, "07-01"), "winter")
+
+    def test_an_off_nobody_chose_becomes_the_default(self):
+        old = {"mode": "off", "from": "12-01", "to": "01-06"}
+        self.assertEqual([server.saved_season(c)["mode"] for c in ({}, {"season": old}, {"season": {**old, "chosen": True}}, {"season": {**old, "mode": "on"}})],
+                         ["auto", "auto", "off", "on"])  # 1.0.0 saved "off" for everyone
+        c = server.build_config(wizard(season={"mode": "off"}))
+        self.assertEqual(server.saved_season(c)["mode"], "off")  # chosen now: it stays off
 
     def test_settings_are_checked_and_kept(self):
         c = server.build_config(wizard(season={"mode": "auto", "from": "11-20", "to": "02-29"}))
-        self.assertEqual(c["season"], {"mode": "auto", "from": "11-20", "to": "02-29"})
+        self.assertEqual(server.saved_season(c), {"mode": "auto", "from": "11-20", "to": "02-29"})
         c = server.build_config(wizard(season={"mode": "auto", "from": "13-40", "to": "<b>"}))
-        self.assertEqual(c["season"], {"mode": "auto", "from": "12-01", "to": "01-06"})  # not a date: the usual ones
-        self.assertEqual(server.build_config(wizard())["season"]["mode"], "off")
-        self.assertEqual(json.loads(server.payload())["season"], "")
+        self.assertEqual(server.saved_season(c), {"mode": "auto", "from": "12-01", "to": "01-06"})  # not a date: the usual ones
+        self.assertNotIn("season", server.build_config(wizard()))  # nothing said: the default goes on applying
+        self.assertIn(json.loads(server.payload())["season"], ("", "winter"))
 
 
 class Audit101(unittest.TestCase):
