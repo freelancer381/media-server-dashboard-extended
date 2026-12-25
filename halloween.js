@@ -3,6 +3,8 @@
 // for everyone.
 // Loaded by office.html only while the edition is on (Settings → Look, or ?halloween to preview it).
 import { scenery, pageCss, dice, ROOM_X, ROOM_Z } from './scenery.js';
+import { town, plan } from './street.js';
+import { life } from './life.js';
 
 export function start(o) {
   const { THREE, scene, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED } = o;
@@ -37,13 +39,18 @@ export function start(o) {
     return merged(parts);
   }
 
-  const { ticks, props, height, leaves } = scenery(o, rnd, {
+  const s = scenery(o, rnd, {
     name: '🎃 Halloween Edition',
     css: pageCss('radial-gradient(circle at 78% 11%, #fff3cf 0 34px, rgba(255, 226, 160, .32) 36px, transparent 190px), linear-gradient(#170f30 0%, #38204f 45%, #7a3a3a 100%)', '26, 16, 42', '#ffd9b0', '255, 150, 60'),
     trees: (merged) => [bareTree(merged, 7), autumnTree(merged, 3, '#d9772c', '#8a3a2a'), bareTree(merged, 21), autumnTree(merged, 5, '#c79a35', '#8f4a26'), bareTree(merged, 40)], kinds: 5,
     haze: '#4d3a70', ground: { near: '#66507a', far: '#2f2450', shade: '#3a2a52', warm: '#ffab5c' },
-    lights: ['#ff8a1f', '#a45cff', '#ff8a1f', '#7be04a'],
+    lights: ['#ff8a1f', '#a45cff', '#ff8a1f', '#7be04a'], ...plan, night: '#75659f',
   });
+  const { ticks, props, height, leaves } = s;
+  const T = town(o, s), L = life(o, s, T), { SKIN } = T;
+  L.traffic({ often: 0.7 });
+  L.passersBy({ often: 1.6, adults: [{ skin: SKIN[0], hair: '#6b4024', warm: true, shirt: '#5a3a6a', trim: '#e9d8bd', shorts: '#2c3140', cap: '#24262f', scarf: '#ff8a1f' }, { skin: SKIN[4], hair: '#1f1a17', warm: true, shirt: '#8a4a2a', trim: '#24262f', shorts: '#24262f', tails: true, scarf: '#7be04a' }],
+    kids: [{ skin: '#9fd17a', hair: '#24262f', warm: true, shirt: '#4a3a7a', trim: '#ff8a1f', shorts: '#24262f', tails: true, scarf: '#ff8a1f' }, { skin: '#f4f1ea', hair: '#f4f1ea', warm: true, shirt: '#f4f1ea', trim: '#d9d3ea', shorts: '#f4f1ea', bowl: true }, { skin: SKIN[5], hair: '#ff8a1f', warm: true, shirt: '#ff8a1f', trim: '#24262f', shorts: '#24262f', wool: '#ff8a1f' }] });
   const quiet = (obj) => obj.traverse((m) => { m.castShadow = m.receiveShadow = false; m.raycast = () => {}; });
 
   // ---------- pumpkins ----------
@@ -121,8 +128,8 @@ export function start(o) {
     quiet(s);
     props.push({ obj: s, h: 1.9 });
   }
-  gravestone(STONES[0], -4.6, 14.2, 0.25, 0.05); gravestone(STONES[1], -2.2, 15.4, 0.35, -0.06); gravestone(STONES[2], 0.6, 14.4, 0.45, 0.03);
-  gravestone(STONES[3], 16.4, 1.6, 1.1, -0.05); gravestone(STONES[4], 16.8, -1.4, 1.2, 0.06);
+  gravestone(STONES[0], 17.2, 8.2, 0.6, 0.05); gravestone(STONES[1], 19.8, 6.6, 0.75, -0.06); gravestone(STONES[2], 22.4, 4.6, 0.8, 0.03);
+  gravestone(STONES[3], 17.8, 3.4, 0.9, -0.05); gravestone(STONES[4], 20.4, 0.6, 1, 0.06);
 
   // ---------- ghosts: they keep behind the room, so they never cover the staff ----------
   const sheet = new THREE.MeshBasicMaterial({ color: '#efeaff', transparent: true, opacity: 0.82, toneMapped: false }), dark = new THREE.MeshBasicMaterial({ color: '#241a3a', toneMapped: false });

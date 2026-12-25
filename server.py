@@ -196,8 +196,8 @@ DL_NAMES = {a["name"] for a in DOWNLOADERS}
 
 PAGES = {"/": "office.html", "/dashboard": "index.html", "/stats": "stats.html"}  # the office is the start; the dashboard on request
 # Served without a sign-in: browsers fetch a web app's manifest and icons without the login cookie.
-SEASON_FILES = ("winter", "newyear", "spring", "summer", "halloween")  # the office's seasonal editions
-STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), **{f"/{n}.js": (f"{n}.js", "text/javascript; charset=utf-8") for n in ("scenery", *SEASON_FILES)}, "/icon-180.png": ("icons/icon-180.png", "image/png"),
+SEASON_FILES = ("winter", "newyear", "spring", "summer", "autumn", "halloween")  # the office's seasonal editions
+STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), **{f"/{n}.js": (f"{n}.js", "text/javascript; charset=utf-8") for n in ("scenery", "street", "life", "snow", *SEASON_FILES)}, "/icon-180.png": ("icons/icon-180.png", "image/png"),
           "/icon-192.png": ("icons/icon-192.png", "image/png"), "/icon-512.png": ("icons/icon-512.png", "image/png"),
           "/icon-maskable-512.png": ("icons/icon-maskable-512.png", "image/png")}
 MANIFEST = {"name": "Media Server Dashboard", "short_name": "Dashboard", "start_url": "/?app", "scope": "/", "display": "fullscreen",
@@ -1767,7 +1767,7 @@ def stats_payload(rng):
 # Where two dates overlap, the first one listed here counts.
 SEASONS = {name: {"mode": "auto", "from": first, "to": last} for name, first, last in (
     ("newyear", "12-30", "01-01"), ("spring", "03-20", "04-30"),  # Easter Sunday is always between March 22 and April 25
-    ("summer", "07-01", "08-31"), ("halloween", "10-18", "11-01"), ("winter", "12-01", "01-06"))}
+    ("summer", "07-01", "08-31"), ("halloween", "10-18", "11-01"), ("winter", "12-01", "01-06"), ("autumn", "09-22", "11-30"))}
 SEASON_KEYS = {name: "season" if name == "winter" else name for name in SEASONS}  # in config.json; "season" is from when there was only winter
 
 
@@ -1808,6 +1808,30 @@ def season(cfg, today=None):
     return always
 
 
+FIRST_SNOW, FULL_SNOW = 16, 24  # days before and after the winter edition begins
+
+
+def snow(cfg, today=None):
+    """How much snow lies around the office, 0 to 1. The first of it falls while it is still autumn, and it gathers
+    day by day until the roofs are full."""
+    day = today or datetime.now().strftime("%m-%d")
+    now, v = season(cfg, day), saved_season(cfg)
+    if now not in ("autumn", "winter", "newyear"):
+        return 0
+    if v["mode"] != "auto":
+        return 0 if now == "autumn" else 1
+    of_year = lambda md: datetime.strptime(f"2024-{md}", "%Y-%m-%d").timetuple().tm_yday
+    since = (of_year(day) - of_year(v["from"]) + 183) % 366 - 183  # the days since winter began, less than 0 before it
+    if now == "autumn" and since < 0:
+        # only if winter really comes next
+        last = saved_season(cfg, "autumn")["to"]
+        if season(cfg, (datetime.strptime(f"2024-{last}", "%Y-%m-%d") + timedelta(days=1)).strftime("%m-%d")) not in ("winter", "newyear"):
+            return 0
+    elif now == "newyear" and season({**cfg, "newyear": {"mode": "off", "chosen": True}}, day) != "winter":
+        return 1
+    return round(max(0.0, min(1.0, (since + FIRST_SNOW) / (FIRST_SNOW + FULL_SNOW))), 2)
+
+
 def payload():
     upcoming = sorted(state["radarr"].get("upcoming", []) + state["sonarr"].get("upcoming", []), key=lambda u: u["when"])[:8]
     issues, hidden = visible_alerts()
@@ -1819,7 +1843,7 @@ def payload():
     return json.dumps({
         "title": TITLE, "now": int(time.time() * 1000), "alerts": issues, "hidden_alerts": hidden, "history": {k: list(v) for k, v in history.items()},
         "upcoming": upcoming, **body, "services": services, "sab": sab, "home": home_payload(),
-        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(CONFIG),
+        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(CONFIG), "snow": snow(CONFIG),
     })
 
 

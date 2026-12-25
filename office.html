@@ -241,7 +241,8 @@ controls.minZoom = 0.8;
 controls.maxZoom = 8;
 const HOME_VIEW = { target: controls.target.clone(), position: camera.position.clone() };
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcdbfae, 1.45));
+const hemi = new THREE.HemisphereLight(0xffffff, 0xcdbfae, 1.45);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1e0, 2.4);
 sun.position.set(10, 18, 9);
 sun.castShadow = true;
@@ -1781,19 +1782,23 @@ function updateBanner(d) {
     }
   }
 }
-// The seasonal editions (Settings → Look, or ?winter, ?newyear, ?spring, ?summer, ?halloween to preview them): their scenery is only loaded when one is on.
-const EDITIONS = ['winter', 'newyear', 'spring', 'summer', 'halloween'];
-let edition = null, look = null, latest = null;
+// The seasonal editions (Settings → Look, or ?winter, ?newyear, ?spring, ?summer, ?autumn, ?halloween to preview them,
+// with &time=21:30 for another time of day and &snow=0.5 for another amount of snow): their scenery is only loaded when one is on.
+const EDITIONS = ['winter', 'newyear', 'spring', 'summer', 'autumn', 'halloween'];
+let edition = null, look = null, depth = null, latest = null;
 const lookOf = (d) => { const q = new URLSearchParams(location.search); return EDITIONS.find((e) => q.has(e)) || (EDITIONS.includes(d.season) ? d.season : 'plain'); };
+// how much snow lies there, 0 to 1: it gathers over weeks. A preview shows the season at its height.
+const snowOf = (d) => { const q = new URLSearchParams(location.search), s = parseFloat(q.get('snow')); return s >= 0 ? Math.min(1, s) : lookOf(d) === d.season ? +d.snow || 0 : ['winter', 'newyear'].includes(lookOf(d)) ? 1 : 0; };
 function chooseLook(d) {
   if (look) {
-    if (lookOf(d) !== look) location.reload();  // the season began or ended while the page was open
+    if (lookOf(d) !== look || (look !== 'plain' && snowOf(d) !== depth)) location.reload();  // the season began or ended while the page was open, or there is more snow today
     return !latest;
   }
-  look = lookOf(d);
+  look = lookOf(d); depth = snowOf(d);
   if (look === 'plain') return true;
   latest = d;
-  import(`/${look}.js`).then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, box, cyl, ball, capsule, torus, group, canvasTexture, outline, toonSteps, REDUCED }); })
+  import(`/${look}.js`).then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, box, cyl, ball, capsule, torus, group, canvasTexture, outline, toonSteps, REDUCED,
+    depth, preview: look !== d.season, lights: { hemi, sun, lamp: lampGlow, window: skyMat } }); })
     .catch((e) => console.error(look, 'edition:', e))  // then the office as it always is
     .finally(() => { const now = latest; latest = null; render(now); });
   return false;
@@ -2209,6 +2214,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (o) openApp(o.userData.person.name);
 });
 
+const PREVIEW_TIME = ((new URLSearchParams(location.search).get('time') || '').match(/^\d{1,2}:\d\d$/) || [''])[0].padStart(5, '0').replace('00000', '');
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
@@ -2220,7 +2226,7 @@ function frame() {
   animateFire(t, dt);
   if (edition) edition.tick(t, dt);
   const now = new Date();
-  const hhmm = (edition && edition.clock && edition.clock(now)) || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const hhmm = (edition && ((edition.clock && edition.clock(now)) || PREVIEW_TIME)) || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   if (hhmm !== clockFace.shown) { clockFace.shown = hhmm; clockFace.redraw(hhmm); }
   controls.update();
   renderer.render(scene, camera);

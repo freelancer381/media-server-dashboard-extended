@@ -1,9 +1,11 @@
 // The office's spring edition: a meadow with blossoming trees, flowers, butterflies and a few sheep, the Easter
 // Bunny with a basket, eggs hidden in the grass, and ears, wreaths and bonnets for everyone.
 // Loaded by office.html only while the edition is on (Settings → Look, or ?spring to preview it).
-import { scenery, pageCss, bake, plainer, dice, ROOM_X, ROOM_Z } from './scenery.js';
+import { scenery, pageCss, bake, plainer, dice } from './scenery.js';
+import { town, plan } from './street.js';
+import { life } from './life.js';
 
-const SHEEP = [[-22, -7.5, 1.1, 0], [-24, -4.6, 0.4, 1], [-12.5, -22, 0.2, 0], [-9, -24, -0.5, 0], [-14.6, -24.4, 0.9, 1]];  // x, z, turn, lamb
+const SHEEP = [[-19.5, -5.4, 1.1, 0], [-20.8, -3.2, 0.4, 1], [-6.4, -18.6, 0.2, 0], [-3.4, -20.4, -0.5, 0], [-5.2, -21.6, 0.9, 1]];  // x, z, turn, lamb
 
 export function start(o) {
   const { ball, capsule, torus } = plainer(o);
@@ -19,17 +21,31 @@ export function start(o) {
     }
     return merged(parts);
   }
-  const { ticks, props, height, leaves } = scenery(o, rnd, {
+  const s = scenery(o, rnd, {
     name: '🐣 Spring Edition',
     css: pageCss('linear-gradient(#6fb4e8 0%, #a9d8f2 55%, #dff0dc 100%)', '26, 48, 44', '#e4ffd9', '150, 230, 130'),
     trees: (merged) => [blossomTree(merged, 3, '#ffd3e4', '#f093b8'), blossomTree(merged, 5, '#b9e07a', '#6fae57'), blossomTree(merged, 8, '#fffaf6', '#f3cfdc'), blossomTree(merged, 11, '#a5d672', '#5f9f55')], kinds: 4,
     haze: '#b8dcd8', ground: { near: '#9fd173', far: '#79b98a', shade: '#6ea95c', warm: '#fff0b8' },
     lights: ['#ffb3d1', '#ffe37a', '#a5e8b0', '#a9d4ff'], bulb: [1.25, 1.7, 1.25],  // little eggs
-    clear: (x, z) => SHEEP.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 3.2),
+    ...plan, clear: (x, z) => plan.clear(x, z) || SHEEP.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 3.2), mid: '04-10',
+  });
+  const { ticks, props, height, leaves, day, outdoor } = s;
+  const T = town(o, s), L = life(o, s, T), { SKIN, kid, go, pose } = T;
+  L.traffic();
+  L.passersBy({ adults: [{ skin: SKIN[0], hair: '#6b4024', warm: true, shirt: '#8fb8d8', trim: '#ffffff', shorts: '#4f5f7a', cap: '#c8a06a' }, { skin: SKIN[4], hair: '#1f1a17', warm: true, shirt: '#ff9ac2', trim: '#ffffff', shorts: '#6a7a9a', tails: true }, { skin: SKIN[3], hair: '#c9ccd6', warm: true, shirt: '#b8a0d8', trim: '#ffffff', shorts: '#8a7a5f', bowl: true }],
+    kids: [{ skin: SKIN[2], hair: '#3b2a20', warm: true, shirt: '#ffd84a', trim: '#ff5a3c', shorts: '#4f8fd6', cap: '#5fa85a' }, { skin: SKIN[5], hair: '#2b1d16', warm: true, shirt: '#ff7fa8', trim: '#ffffff', shorts: '#5b3fc4', tails: true }] });
+  L.cyclist({ skin: SKIN[2], hair: '#8a5a30', warm: true, shirt: '#7be04a', trim: '#ffffff', shorts: '#4f5f8f', helmet: '#ff5a3c' }, '#ff8a1f', [35, 130]);
+  // two of them look for eggs, from nest to nest
+  [{ skin: SKIN[3], hair: '#e0b04a', shirt: '#a5e8b0', trim: '#ff8fb8', shorts: '#6fb4e8', tails: true }, { skin: SKIN[1], hair: '#1f1a17', shirt: '#ffb35c', trim: '#ffffff', shorts: '#5f7f4a', cap: '#ffe37a' }].forEach((look, i) => {
+    const k = kid({ warm: true, ...look }), basket = o.group(0, -0.36, 0.06, k.elbowL); cyl(0.17, 0.12, 0.17, '#c99257', 0, 0, 0, basket, 14); torus(0.15, 0.018, Math.PI, '#a87440', 0, 0.07, 0, basket); for (const [x, c] of [[-0.06, '#ff7fa8'], [0.06, '#5fb4f0'], [0, '#ffd04a']]) ball(0.055, c, x, 0.1, x, basket); bake(THREE, basket, T.toon, outline); T.quiet(basket);
+    const hunt = L.act({ when: () => day.out, rest: [40, 150], stay: [0, 0], open: 0.6, still: 24,
+      begin(a) { const p = [[17.5, 1.5], [21, 4.5], [18.4, 8.6], [23, 8], [15.4, 4], [22, 0]].sort(() => Math.random() - 0.5), way = [[0, 50, 2 + i * 3]]; let t = 0; for (const [x, z] of p) { const [, px, pz] = way[way.length - 1], q = Math.hypot(x - px, z - pz) / 2.3; way.push([t += q, x, z], [t += 2.5 + Math.random() * 3, x, z]); } way.push([t += 14, 50, 5]); a.way = way; a.length = t; },
+      run(a, t) { if (!go(k, a.u, a.way)) { const d = 0.5 + 0.3 * Math.sin((REDUCED ? 1 : t) * 3); k.body.position.y = -0.16; k.body.rotation.x = 0.45; pose(k, { hip: [0.9, 0.9], knee: [1.2, 1.2], arm: [0.4, 0.8 + d], elbow: [0.3, 0.3] }); k.head.rotation.x = 0.2; } } });
+    T.watch(k.root, 1.5, () => hunt.on);
   });
   const quiet = (obj) => obj.traverse((m) => { m.castShadow = m.receiveShadow = false; m.raycast = () => {}; });
   const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonSteps });
-  const spot = () => { let x, z; do { x = (rnd() - 0.5) * 56; z = (rnd() - 0.5) * 50; } while (Math.abs(x) < ROOM_X + 1 && Math.abs(z) < ROOM_Z + 1); return [x, z]; };
+  const spot = () => { let x, z; do { x = (rnd() - 0.5) * 56; z = (rnd() - 0.5) * 50; } while ((Math.abs(x) < 13.4 && Math.abs(z) < 10.4) || plan.street(x, z)); return [x, z]; };
 
   // ---------- flowers in the grass, petals in the air ----------
   const flower = new THREE.Shape();
@@ -55,7 +71,7 @@ export function start(o) {
     for (const m of EGGS) {
       const eggs = new THREE.InstancedMesh(cached('egg', () => eggGeo(0.2)), m, per);
       for (let i = 0; i < per; i++) { const [x, z] = spot(); at.position.set(x, height(x, z) + 0.14, z); at.rotation.set(rnd() * 0.9 - 0.45, rnd() * 6, rnd() * 1.2 - 0.6); at.scale.setScalar(1 + rnd() * 0.4); at.updateMatrix(); eggs.setMatrixAt(i, at.matrix); }
-      eggs.raycast = () => {}; eggs.frustumCulled = false; scene.add(eggs);
+      eggs.raycast = () => {}; eggs.frustumCulled = false; scene.add(outdoor(eggs));
     }
   }
   // nests on the viewer's side, where they are easy to find
@@ -80,7 +96,7 @@ export function start(o) {
     bake(THREE, g, toon, outline); quiet(g);
     return g;
   }
-  const hoppers = [['#c9a27a', '#fff6ea', -2, 13.2], ['#f4f1ee', '#ffffff', 11, 14.2], ['#9a8f8a', '#f2ece6', 16, -2], ['#e0c8a8', '#ffffff', -15.6, -3]].map(([fur, belly, x, z], i) => {
+  const hoppers = [['#c9a27a', '#fff6ea', 21.5, 1.5], ['#f4f1ee', '#ffffff', 19.6, 7], ['#9a8f8a', '#f2ece6', 16, -3], ['#e0c8a8', '#ffffff', -15.6, -3]].map(([fur, belly, x, z], i) => {
     const g = rabbit(fur, belly); props.push({ obj: g, h: 1.1 });
     return { g, x, z, i };
   });
@@ -95,7 +111,7 @@ export function start(o) {
 
   // ---------- the Easter Bunny, with a basket, in front of the room ----------
   {
-    const b = group(5, height(5, 15.4), 15.4, scene, 0.6), fur = '#f3ebe2', vest = '#5fa8e0';
+    const b = group(16, height(16, 6.2), 6.2, scene, 0.7), fur = '#f3ebe2', vest = '#5fa8e0';
     ball(0.62, fur, 0, 0.75, 0, b).scale.set(1, 1.15, 0.9); ball(0.635, vest, 0, 0.82, -0.02, b).scale.set(1, 0.92, 0.9); ball(0.42, '#ffffff', 0, 0.78, 0.26, b).scale.set(0.85, 1.1, 0.85);
     ball(0.46, fur, 0, 1.75, 0, b); ball(0.17, '#ffffff', 0, 0.55, -0.62, b);
     for (const s of [-1, 1]) {
@@ -120,7 +136,7 @@ export function start(o) {
     for (let i = 0; i < 15; i++) { const a = i * 2.4, y = 1 - 2 * (i + 0.5) / 15, r = Math.sqrt(1 - y * y); ball(0.3, i % 3 ? '#fbf8f2' : '#f0ebe2', Math.cos(a) * r * 0.36, 0.85 + y * 0.28, Math.sin(a) * r * 0.55, g); }
     ball(0.23, '#4a4048', 0, 1.05, 0.86, g).scale.set(0.85, 1, 1.15); ball(0.2, '#fbf8f2', 0, 1.27, 0.75, g);
     for (const s of [-1, 1]) { ball(0.09, '#4a4048', s * 0.23, 1.12, 0.78, g).scale.set(1.5, 0.6, 0.7); ball(0.035, '#ffffff', s * 0.1, 1.1, 1.07, g); for (const lz of [-0.35, 0.38]) cyl(0.065, 0.055, 0.5, '#4a4048', s * 0.22, 0.25, lz, g, 8); }
-    bake(THREE, g, toon, outline); quiet(g); g.scale.setScalar(lamb ? 0.62 : 1);
+    bake(THREE, g, toon, outline); quiet(g); outdoor(g); g.scale.setScalar(lamb ? 0.62 : 1);
   }
 
   // ---------- butterflies ----------
@@ -131,10 +147,11 @@ export function start(o) {
     const wings = [1, -1].map((s) => { const w = group(0, 0, 0, g); add(wing, m, 0, 0, 0, w, false); w.scale.x = s; return [w, s]; });
     capsule(0.018, 0.2, '#3a2f3c', 0, 0, 0, g).rotation.x = Math.PI / 2;
     quiet(g); g.scale.setScalar(1.5);
-    const [x, z] = [[-4, 13.4], [7.6, 13], [14.6, 8], [15, -4], [-15, 2], [-4, -12.5], [6, -12]][i];
+    const [x, z] = [[-4, 11], [18, 3], [14.8, 8], [15, -4], [-15, 2], [-4, -12.5], [6, -12]][i];
     return { g, wings, x, z, i };
   });
   ticks.push((t) => flutter.forEach(({ g, wings, x, z, i }) => {
+    g.visible = day.dark < 0.4;  // they sleep at night
     const u = REDUCED ? i : t * 0.35 + i * 2;
     g.position.set(x + Math.sin(u) * 1.8, 0.7 + Math.sin(u * 2.3 + i) * 0.35 + (z < 0 || x < 0 ? 3.6 : 0), z + Math.sin(u * 1.7) * 1.1);
     g.rotation.y = Math.atan2(Math.cos(u) * 1.8, Math.cos(u * 1.7) * 1.9);
@@ -170,6 +187,8 @@ export function start(o) {
     }
     [[-0.95, 0.75], [-0.6, 1.1], [-0.95, 1.2]].forEach(([x, z], i) => { egg(i + 2, 0.85, x, 0.2, z, c).rotation.set(0.5, i, 0.9); });
   }
+
+  for (const p of props) outdoor(p.obj);
 
   // ---------- something for every head ----------
   const hats = {

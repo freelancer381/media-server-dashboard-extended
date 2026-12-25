@@ -10,7 +10,7 @@ export function start(o) {
   const base = winter(o, {
     name: '🎆 New Year Edition',
     css: pageCss('linear-gradient(#070a1f 0%, #141b42 50%, #26306a 100%)', '10, 14, 36', '#ffe9b0', '255, 205, 90'),
-    haze: '#1c2558', tint: '#7f8cc4', ground: { near: '#48559a', far: '#161d47', shade: '#27316a', warm: '#ffc98a' },
+    haze: '#1c2558', tint: '#7f8cc4', night: '#7684c6', ground: { near: '#48559a', far: '#161d47', shade: '#27316a', warm: '#ffc98a' },
     lights: ['#ffd15c', '#ff6fb0', '#ffd15c', '#6fd0ff'],
   });
   const { ticks } = base;

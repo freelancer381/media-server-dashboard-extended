@@ -21,7 +21,7 @@ ENV MSD_DATA=/data \
 WORKDIR /app
 COPY *.py *.html VERSION LICENSE ./
 COPY vendor ./vendor
-COPY kiosk.js scenery.js winter.js newyear.js spring.js summer.js halloween.js ./
+COPY kiosk.js scenery.js street.js life.js snow.js winter.js newyear.js spring.js summer.js autumn.js halloween.js ./
 COPY icons ./icons
 # Settings, password hash, API keys and the game live in /data: mount a volume or a folder there.
 # The entrypoint gives /data to PUID:PGID (default 1000:1000; Unraid: 99:100) and drops root before the

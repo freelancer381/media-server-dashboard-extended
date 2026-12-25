@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _tmp = tempfile.mkdtemp()
@@ -364,8 +365,8 @@ class Season(unittest.TestCase):
 
     def test_all_come_by_themselves(self):
         days = {"12-01": "winter", "12-29": "winter", "12-30": "newyear", "12-31": "newyear", "01-01": "newyear", "01-02": "winter", "01-06": "winter", "01-07": "",
-                "03-19": "", "03-20": "spring", "04-30": "spring", "05-01": "", "06-30": "", "07-01": "summer", "08-31": "summer", "09-01": "",
-                "10-17": "", "10-18": "halloween", "11-01": "halloween", "11-02": "", "11-30": ""}
+                "03-19": "", "03-20": "spring", "04-30": "spring", "05-01": "", "06-30": "", "07-01": "summer", "08-31": "summer", "09-01": "", "09-21": "", "09-22": "autumn",
+                "10-17": "autumn", "10-18": "halloween", "11-01": "halloween", "11-02": "autumn", "11-30": "autumn"}
         self.assertEqual({d: server.season({}, d) for d in days}, days)
 
     def test_every_edition_is_complete(self):
@@ -379,6 +380,27 @@ class Season(unittest.TestCase):
                 self.assertIn(f" {name}.js", docker)
                 self.assertIn(f"'{name}'", office)
                 self.assertRegex(setup, rf"'{name}',")
+        for name in ("scenery", "street", "life", "snow"):  # what they share
+            with self.subTest(name):
+                self.assertIn(f"/{name}.js", server.STATIC)
+                self.assertTrue(os.path.exists(os.path.join(root, name + ".js")))
+                self.assertIn(f" {name}.js", docker)
+
+    def test_snow_gathers_day_by_day(self):
+        year = [(datetime(2024, 11, 1) + timedelta(days=i)).strftime("%m-%d") for i in range(67)]  # until January 6
+        depth = [server.snow({}, d) for d in year]
+        self.assertEqual(depth, sorted(depth))
+        self.assertLess(max(b - a for a, b in zip(depth, depth[1:])), 0.05)
+        self.assertEqual([server.snow({}, d) for d in ("07-01", "10-01", "11-14", "12-25", "12-31", "01-06", "01-07")], [0, 0, 0, 1, 1, 1, 0])
+        self.assertTrue(0 < server.snow({}, "11-25") < server.snow({}, "12-05") < 1)
+
+    def test_snow_follows_the_settings(self):
+        off, always = {"mode": "off", "chosen": True}, {"mode": "on"}
+        self.assertEqual(server.snow({"season": off}, "11-28"), 0)  # no winter to come
+        self.assertEqual(server.snow({"season": always, "autumn": off}, "11-28"), 1)
+        later = {"season": {"mode": "auto", "from": "12-20", "to": "01-31"}}
+        self.assertEqual(server.snow(later, "11-28"), 0)  # a gap between autumn and winter
+        self.assertLess(server.snow(later, "12-20"), server.snow({}, "12-20"))
 
     def test_new_year_off_leaves_the_winter(self):
         self.assertEqual(server.season({"newyear": {"mode": "off", "chosen": True}}, "12-31"), "winter")

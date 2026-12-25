@@ -1,18 +1,21 @@
 // The office's winter edition: a snowy forest at dusk around the room, falling snow, a Christmas tree with
 // ornaments and lights, light strings on the walls and a winter hat for everyone.
 // Loaded by office.html only while the edition is on (Settings → Look, or ?winter to preview it).
+// The snow gathers from the first days of the edition until Christmas (o.depth, 0 to 1).
 
-import { scenery, pageCss, dice, ROOM_X, ROOM_Z, GROUND } from './scenery.js';
+import { scenery, pageCss, dice } from './scenery.js';
+import { town, plan } from './street.js';
+import { snowDays } from './snow.js';
 
 const SNOW = '#f4f8ff';
 
 /** `other` changes the look: New Year is winter at night. */
 export function start(o, other = {}) {
   const { THREE, scene, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED } = o;
-  const rnd = dice(1224);
+  const rnd = dice(1224), depth = o.depth;
 
   function firGeometry(merged, tiers, slim) {
-    const green = new THREE.Color('#2f5a58'), dark = new THREE.Color('#1f3b44'), white = new THREE.Color('#d3e0f8'), bark = new THREE.Color('#33293a');
+    const green = new THREE.Color('#2f5a58'), dark = new THREE.Color('#1f3b44'), white = new THREE.Color('#2f5a58').lerp(new THREE.Color('#d3e0f8'), Math.min(1, 0.25 + depth)), bark = new THREE.Color('#33293a');
     const parts = [{ geo: new THREE.CylinderGeometry(0.035, 0.05, 0.2, 6).translate(0, 0.08, 0), color: () => bark }];
     for (let i = 0; i < tiers; i++) {
       const u = i / tiers, r = (0.3 - 0.21 * u) * slim, h = 0.42 - 0.12 * u, y = 0.14 + u * 0.66;
@@ -22,18 +25,22 @@ export function start(o, other = {}) {
     }
     return merged(parts);
   }
-  const { ticks, props, height, bulb } = scenery(o, rnd, {
+  const s = scenery(o, rnd, {
     name: '❄ Winter Edition',
     css: pageCss('radial-gradient(60% 40% at 72% 0%, rgba(190, 150, 210, .35), transparent 70%), linear-gradient(#131c3d 0%, #2c3d6b 45%, #4a5f92 100%)', '16, 24, 48', '#dcebff', '150, 200, 255'),
     trees: (merged) => [firGeometry(merged, 4, 1), firGeometry(merged, 5, 0.82), firGeometry(merged, 3, 1.12)], kinds: 3,
     haze: '#7f94c8', ground: { near: '#c2d2ef', far: '#5b70a6', shade: '#5a70a8', warm: '#ffd9a0' },
-    lights: ['#ff5a4f', '#ffd15c', '#5fd37a', '#5cb6ff'], ...other,
+    lights: ['#ff5a4f', '#ffd15c', '#5fd37a', '#5cb6ff'], ...plan, mid: '12-20', boost: 1.12, cold: true, ...other,
   });
+  const { ticks, props, height, bulb } = s;
+  const T = town(o, s, { depth });
+  s.snowfall(1100);
+  snowDays(o, s, T);
 
   // ---------- a snowman in front of the room ----------
-  const man = group(5.4, height(5.4, 15.6), 15.6, scene, 0.6);
+  const man = group(15.9, height(15.9, 10.1), 10.1, scene, 0.5);
   {
-    const s = new THREE.MeshStandardMaterial({ color: '#a9bce0', roughness: 1 });
+    const s = new THREE.MeshStandardMaterial({ color: '#c3d2ee', roughness: 1 });
     ball(0.72, s, 0, 0.6, 0, man); ball(0.52, s, 0, 1.5, 0, man); ball(0.36, s, 0, 2.15, 0, man);
     for (const y of [1.35, 1.6]) ball(0.05, '#1c2130', 0, y, 0.5, man);
     for (const x of [-0.12, 0.12]) ball(0.045, '#1c2130', x, 2.24, 0.32, man);
@@ -43,17 +50,18 @@ export function start(o, other = {}) {
     cyl(0.4, 0.4, 0.05, '#20232f', 0, 2.42, 0, man); cyl(0.26, 0.27, 0.4, '#20232f', 0, 2.63, 0, man);
     for (const side of [-1, 1]) { const arm = cyl(0.025, 0.035, 0.85, '#4a3426', side * 0.78, 1.75, 0, man, 6); arm.rotation.z = -side * 1.05; }
     man.traverse((m) => { m.castShadow = m.receiveShadow = false; m.raycast = () => {}; });
-    props.push({ obj: man, h: 2.4 });
+    T.watch(man, 2.4);
   }
 
   // ---------- snow on the building, winter in the windows ----------
   const snow = new THREE.MeshStandardMaterial({ color: SNOW, roughness: 1 });
-  rbox(24.9, 0.14, 0.5, 0.06, snow, 0, 3.64, -9.12);
-  rbox(0.5, 0.14, 18.9, 0.06, snow, -12.12, 3.64, 0);
+  const thick = 0.05 + 0.13 * depth;
+  rbox(24.9, thick, 0.5, thick * 0.45, snow, 0, 3.57 + thick / 2, -9.12);
+  rbox(0.5, thick, 18.9, thick * 0.45, snow, -12.12, 3.57 + thick / 2, 0);
   for (let i = 0; i < 26; i++) {  // uneven, not a plank
     const along = rnd(), r = 0.16 + rnd() * 0.16;
     const lump = i % 2 ? ball(1, snow, -12 + along * 24, 3.68, -9.12) : ball(1, snow, -12.12, 3.68, -9 + along * 18);
-    lump.scale.set(i % 2 ? r * 3 : 0.24, r * 0.5, i % 2 ? 0.24 : r * 3);
+    lump.scale.set(i % 2 ? r * 3 : 0.24, r * 0.55 * depth + 0.01, i % 2 ? 0.24 : r * 3);
   }
   {
     const cv = sky.image, g = cv.getContext('2d'), w = cv.width, h = cv.height;
@@ -70,36 +78,6 @@ export function start(o, other = {}) {
     g.fillStyle = 'rgba(255,255,255,.9)';
     for (let i = 0; i < 60; i++) { g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.8 + rnd() * 1.7, 0, 7); g.fill(); }
     sky.needsUpdate = true;
-  }
-
-  // ---------- falling snow: everywhere but inside the room ----------
-  {
-    const N = 1100, SPAN = 46, TOP = 22, p = new Float32Array(N * 3), v = [];
-    const put = (i, y) => {
-      let x, z;
-      do { x = (rnd() - 0.5) * 2 * SPAN; z = (rnd() - 0.5) * 2 * SPAN; } while (Math.abs(x) < ROOM_X + 0.6 && Math.abs(z) < ROOM_Z + 0.6);
-      p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
-    };
-    for (let i = 0; i < N; i++) { put(i, GROUND + rnd() * (TOP - GROUND)); v.push({ fall: 0.7 + rnd() * 0.9, sway: rnd() * 6.3 }); }
-    const geo = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(p, 3);
-    geo.setAttribute('position', attr);
-    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
-    const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-    const flakes = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), color: '#eef4ff', size: 5 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
-    flakes.frustumCulled = false;
-    flakes.raycast = () => {};
-    scene.add(flakes);
-    if (!REDUCED) ticks.push((t, dt) => {
-      for (let i = 0; i < N; i++) {
-        p[i * 3 + 1] -= v[i].fall * dt;
-        p[i * 3] += Math.sin(t * 0.6 + v[i].sway) * dt * 0.25;
-        const inside = Math.abs(p[i * 3]) < ROOM_X + 0.3 && Math.abs(p[i * 3 + 2]) < ROOM_Z + 0.3;
-        if (inside || p[i * 3 + 1] < GROUND) put(i, inside ? p[i * 3 + 1] : TOP);
-      }
-      attr.needsUpdate = true;
-    });
   }
 
   // ---------- the Christmas tree in the corner of the break room ----------

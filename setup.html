@@ -661,9 +661,10 @@ const two = (n) => String(n).padStart(2, '0');
 const EDITIONS = [  // key in the settings, name, preview, about
   ['newyear', 'New Year', 'newyear', 'The winter office at night, with fireworks over the forest, balloons, confetti and party hats. The office clock counts down the last hour of the year. While it runs, it takes the place of the winter edition.'],
   ['spring', 'Spring', 'spring', 'Easter and spring: a meadow with blossoming trees, flowers and butterflies, the Easter Bunny and hidden eggs. The dates cover every Easter.'],
-  ['summer', 'Summer', 'summer', 'Summer holidays like in the 90s: a street in front of the office with kids on skateboards, inline skates and a BMX, hopscotch, a boombox and an ice cream truck.'],
+  ['summer', 'Summer', 'summer', 'Summer holidays like in the 90s: a street in front of the office with kids on skateboards, inline skates and a BMX, hopscotch, a boombox and an ice cream truck. They come and go, and once the street lamps are lit there are fireflies instead.'],
+  ['autumn', 'Autumn', 'autumn', 'Red and golden trees, falling leaves, somebody raking them and somebody jumping into the pile, a kite. In the last two weeks before winter the first snow falls and slowly stays.'],
   ['halloween', 'Halloween', 'halloween', 'A moonlit autumn forest with bats, ghosts, gravestones and glowing pumpkins, a bubbling cauldron, and costumes for everyone.'],
-  ['season', 'Winter', 'winter', 'Snow and a snowy forest around the office, a Christmas tree with ornaments and lights, and winter hats for everyone.'],
+  ['season', 'Winter', 'winter', 'Slowly falling snow that gathers on the roofs day by day, a snow plough, kids who build a snowman or have a snowball fight, a Christmas tree, and winter hats for everyone.'],
 ];
 $('editions').innerHTML = EDITIONS.map(([key, name, preview, about]) => `<div class="app edition" data-key="${key}" role="group" aria-label="${name} edition">
   <b class="title">${name} edition</b>

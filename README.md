@@ -28,7 +28,8 @@ All of them with the made-up data of `python3 server.py --demo`.
   <img src="docs/screenshots/office-newyear.jpg" alt="The office in the New Year edition: fireworks over a snowy forest at night, balloons, confetti and party hats" width="49%">
   <img src="docs/screenshots/office-spring.jpg" alt="The office in the spring edition: blossoming trees, painted eggs, bunnies, sheep and the Easter Bunny" width="49%">
   <img src="docs/screenshots/office-halloween.jpg" alt="The office in the Halloween edition: an autumn forest with bats and ghosts, gravestones, pumpkins, a cauldron and everyone in costume" width="49%">
-  <img src="docs/screenshots/office-winter.jpg" alt="The office in the winter edition: a snowy forest around it, a snowman, a Christmas tree and everyone in winter hats" width="49%">
+  <img src="docs/screenshots/office-autumn.jpg" alt="The office in the autumn edition: golden and red trees, falling leaves, a kid in a pile of leaves and another one raking" width="49%">
+  <img src="docs/screenshots/office-winter.jpg" alt="The office in the winter edition on an evening: snow-covered houses, a video shop with a neon sign, old street lamps, a snow plough and kids building a snowman" width="100%">
 </p>
 
 <p align="center"><img src="docs/screenshots/phone-stats.jpg" alt="The statistics on a phone" width="32%"> <img src="docs/screenshots/phone-dashboard.jpg" alt="The dashboard on a phone" width="32%"></p>
@@ -39,11 +40,15 @@ All of them with the made-up data of `python3 server.py --demo`.
 - **Office** (`/`, the start page; Settings → Account can open the dashboard after signing in instead): the apps sit at their desks while they're working and wander off to the break room when they're idle. Custom apps join as extra staff.
 - **Live feed** in the office: what the apps do shows up as a chat and as a speech bubble above the worker ("Radarr: imported Dune (2021) in Bluray-2160p"). It comes from the apps' webhooks and from what the dashboard notices itself, pushed live over Server-Sent Events.
 - **Seasonal editions** of the office (Settings → Look). Each comes by itself every year; pick other dates, keep one on all year or switch it off.
+  - All of them share a small neighbourhood: a street, houses, a video rental shop with a neon sign, and old sodium street lamps. It follows the time of day of the browser: in the evening the lamps warm up from pink to orange, windows light up and the kids go home.
+  - Nothing runs in a loop. Cars, passers-by with a dog, cyclists and kids come and go at random times, and no two hours look alike. With "reduce motion" set in the system, it is a still picture.
   - **New Year** (December 30 to January 1): fireworks over the snowy forest, balloons, confetti, party hats, and a wall clock that counts down the last hour of the year. Preview: add `?newyear` to the office's address.
   - **Spring and Easter** (March 20 to April 30): blossoming trees, painted eggs in the grass, bunnies, sheep and the Easter Bunny. Preview: `?spring`.
-  - **Summer** (July 1 to August 31): summer holidays like in the 90s, with a street in front of the office and kids on a BMX, a skateboard and inline skates, hopscotch, skipping rope, a boombox, an open hydrant and an ice cream truck. Preview: `?summer`.
+  - **Summer** (July 1 to August 31): summer holidays like in the 90s, with a street in front of the office and kids on a BMX, a skateboard and inline skates, hopscotch, skipping rope, a boombox, an open hydrant and an ice cream truck; fireflies at night. Preview: `?summer`.
+  - **Autumn** (September 22 to November 30, around Halloween): golden and red trees, falling leaves, a pile to jump into and a kite. In the second half of November the first snow falls. Preview: `?autumn`.
   - **Halloween** (October 18 to November 1): a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron and costumes for everyone. Preview: `?halloween`.
-  - **Winter** (December 1 to January 6): snow and a snowy forest, a Christmas tree with ornaments and lights, light strings and winter hats for everyone. Preview: `?winter`.
+  - **Winter** (December 1 to January 6): slowly falling snow that gathers day by day until the roofs are full at Christmas, a snow plough, kids who build a snowman, have a snowball fight or pull a sledge, a Christmas tree and winter hats for everyone. Preview: `?winter`.
+  - A preview can show another time of day and another amount of snow: `?winter&time=18:30&snow=0.4`.
 - **Panic:** if the Proxmox host can't be reached, the server in the office catches fire and the staff run around shouting until it answers again.
 - **Posters** open the title in Plex or Jellyfin (or Radarr/Sonarr); workers open their app.
 - **Team board (gamification):** XP, levels and badges for every worker, today's numbers, a leaderboard and the days without errors. Can be switched off.

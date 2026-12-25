@@ -1,5 +1,6 @@
 // What the seasonal editions of the office share: a landscape around the room (forest, ground, whatever stands
-// in front of the room steps aside), light strings on its walls and a few helpers. The editions bring the look.
+// in front of the room steps aside), light strings on its walls, the time of day and a few helpers. The editions
+// bring the look; what stands around the office all year is in street.js.
 
 export const ROOM_X = 12.45, ROOM_Z = 9.45;  // half the room's floor slab
 export const GROUND = -0.86;
@@ -63,8 +64,27 @@ export function bake(THREE, root, material, ink) {
   return mesh;
 }
 
+// ---------- the time of day ----------
+// Colours to multiply the landscape with, and the sky (above, at the horizon). room: how much of the daylight reaches it.
+const PHASES = {
+  night: { tint: '#5d6bad', sky: ['#080c24', '#27315f'], room: 0 },
+  dawn: { tint: '#c8a9b4', sky: ['#5f78b4', '#f7c1a0'], room: 0.55 },
+  day: { tint: '#ffffff', sky: ['#4ba3e6', '#cdeaf8'], room: 1 },
+  gold: { tint: '#ffe0c0', sky: ['#5f86c4', '#ffc37a'], room: 0.62 },
+  dusk: { tint: '#9a83b8', sky: ['#2b2f66', '#e58a78'], room: 0.22 },
+};
+/** When the sun rises and sets, roughly as in the middle of Europe or North America, on the clock of the viewer. */
+export function sunTimes(date) {
+  const day = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 864e5, y = date.getFullYear();
+  const summerTime = date.getTimezoneOffset() < Math.max(new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset());
+  const noon = summerTime ? 13.2 : 12.2, half = 6.1 + 1.95 * Math.sin((day - 80) / 365.25 * Math.PI * 2);
+  return { rise: noon - half, set: noon + half };
+}
+
 /** look: { css, name, trees(merged) -> geometries one unit high, kinds, haze, ground: {near, far, shade, warm}, lights,
-    and if wanted tint (of the trees), bulb (its proportions), clear(x, z) -> no tree here, level(x, z) -> 0..1 how flat } */
+    and if wanted tint (of the trees), bulb (its proportions), clear(x, z) -> no tree here, street(x, z) -> no leaves
+    either, level(x, z) -> 0..1 how flat, above(x, z) -> how far the pavement is above the ground, cover(x, z) -> 0..1 how
+    much snow, day: how bright daylight is, mid: "MM-DD" for previews, night: always night, and the colour of the town then } */
 export function scenery(o, rnd, look) {
   const { THREE, scene, camera, controls, add, REDUCED } = o;
   const ticks = [];
@@ -78,12 +98,61 @@ export function scenery(o, rnd, look) {
   chip.textContent = look.name;
   document.querySelector('header h1').after(chip);
 
+  // ---------- day and night ----------
+  // Everything outside gets its own copy of its material, so it can go dark without the room.
+  const mats = new Map();
+  function outdoor(obj) {
+    obj.traverse((m) => {
+      const own = m.material;
+      if (!own || !own.color || own.isShaderMaterial || own.blending === THREE.AdditiveBlending) return;
+      let e = mats.get(own);
+      if (!e) { const copy = own.clone(); e = { mat: copy, base: copy.color.clone() }; mats.set(own, e); mats.set(copy, e); if (day.tint) shine(e); }
+      m.material = e.mat;
+    });
+    return obj;
+  }
+  // What is shaded by the scene's lamps (which are turned down and warm in the evening) is evened out against that.
+  const shine = ({ mat, base }) => { mat.color.copy(base).multiply(day.tint); if (mat.lights || mat.isMeshToonMaterial || mat.isMeshStandardMaterial) mat.color.multiply(day.even); };
+  const asked = (new URLSearchParams(location.search).get('time') || '').match(/^(\d{1,2})(?::?(\d\d))?$/);  // ?summer&time=21:30
+  const day = { tint: null, even: new THREE.Color(1, 1, 1), dark: 0, lamps: false, shop: true, out: true, cold: !!look.cold, awake: () => true };
+  const mix = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u), bright = new THREE.Color(look.day || '#ffffff').multiplyScalar(look.boost || 1);
+  const { hemi, sun, lamp, window: glass } = o.lights, usual = { hemi: hemi.intensity, sun: sun.intensity, lamp: lamp.intensity, sky: hemi.color.clone(), light: sun.color.clone(), glass: glass.emissiveIntensity };
+  function setDay() {
+    const now = new Date(); let hour = asked ? Math.min(23.99, +asked[1] + (+asked[2] || 0) / 60) : now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+    let from = PHASES.night, to = PHASES.night, u = 0;
+    if (look.night) hour = 22;
+    else {
+      const date = o.preview && look.mid ? new Date(now.getFullYear(), +look.mid.slice(0, 2) - 1, +look.mid.slice(3), 12) : now, { rise, set } = sunTimes(date);
+      const keys = [[-9, 'night'], [rise - 0.9, 'night'], [rise - 0.1, 'dawn'], [rise + 1, 'day'], [set - 1.7, 'day'], [set - 0.35, 'gold'], [set + 0.4, 'dusk'], [set + 1.25, 'night'], [40, 'night']];
+      let i = 0; while (hour >= keys[i + 1][0]) i++;
+      from = PHASES[keys[i][1]]; to = PHASES[keys[i + 1][1]]; u = smooth(0, 1, (hour - keys[i][0]) / (keys[i + 1][0] - keys[i][0]));
+      day.lamps = hour < rise - 0.15 || hour > set + 0.1;
+      day.out = hour > 7.5 && hour < Math.max(20, set + 0.6);  // when the street lamps are on, it is time to go home
+      day.shop = hour >= 10 && hour < 22;
+      day.awake = (n) => hour > 5.8 + (n % 3) * 0.4 && hour < 22.6 + (n % 4) * 0.4;
+    }
+    if (look.night) { day.lamps = true; day.tint = new THREE.Color(look.night); } else day.tint = mix(from.tint, to.tint, u).multiply(bright);
+    const room = from.room + (to.room - from.room) * u;
+    day.dark = 1 - smooth(0.1, 0.8, room);
+    // In the evening the room is lit like it used to be: by bulbs, warm and a little dimmer.
+    hemi.intensity = usual.hemi * (0.74 + 0.26 * room); sun.intensity = usual.sun * (0.56 + 0.44 * room); lamp.intensity = usual.lamp * (1 + 2.2 * (1 - room));
+    hemi.color.copy(usual.sky).lerp(new THREE.Color('#ffe2be'), 1 - room); sun.color.copy(usual.light).lerp(new THREE.Color('#ffcd94'), 1 - room);
+    for (const k of ['r', 'g', 'b']) day.even[k] = 1.12 * (usual.hemi * usual.sky[k] + usual.sun * usual.light[k]) / (hemi.intensity * hemi.color[k] + sun.intensity * sun.color[k]);
+    if (day.dark < 0.01) day.even.setScalar(1);
+    new Set(mats.values()).forEach(shine);
+    if (!look.night) {
+      const top = mix(from.sky[0], to.sky[0], u), low = mix(from.sky[1], to.sky[1], u);
+      document.getElementById('scene').style.background = `linear-gradient(#${top.getHexString()}, #${low.getHexString()})`;
+      glass.color.set('#ffffff').multiply(day.tint); glass.emissive.set('#ffffff').multiply(day.tint); glass.emissiveIntensity = usual.glass;
+    }
+  }
+
   // An orthographic camera may also see what is "behind" it: the ground in front of the room in low views.
   camera.near = -120;
   camera.updateProjectionMatrix();
 
   // The landscape has its own light (dusk), baked into its colours, so the room stays the bright spot.
-  const flat = (extra) => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...extra });
+  const flatMat = (extra) => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...extra });
   const distOut = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - ROOM_X), Math.max(0, Math.abs(z) - ROOM_Z));  // from the room's edge
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const height = (x, z) => {
@@ -131,11 +200,12 @@ export function scenery(o, rnd, look) {
   }
   const forest = look.trees(merged).map((geo, kind) => {
     const list = spots.filter((s) => s.kind === kind);
-    const mesh = new THREE.InstancedMesh(geo, flat(), list.length);
+    const mesh = new THREE.InstancedMesh(geo, flatMat(), list.length);
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
     const tint = new THREE.Color(), haze = new THREE.Color(look.haze);
     list.forEach((s, i) => mesh.setColorAt(i, tint.set(look.tint || '#ffffff').lerp(haze, smooth(10, 60, distOut(s.x, s.z)) * 0.7)));
+    if (!look.night) outdoor(mesh);
     scene.add(mesh);
     return { mesh, list };
   });
@@ -154,7 +224,7 @@ export function scenery(o, rnd, look) {
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) pos.setY(i, height(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
-    const n = geo.attributes.normal, near = new THREE.Color(look.ground.near), far = new THREE.Color(look.ground.far), shade = new THREE.Color(look.ground.shade), warm = new THREE.Color(look.ground.warm), c = new THREE.Color();
+    const n = geo.attributes.normal, near = new THREE.Color(look.ground.near), far = new THREE.Color(look.ground.far), shade = new THREE.Color(look.ground.shade), warm = new THREE.Color(look.ground.warm), c = new THREE.Color(), SNOW = new THREE.Color('#dde7f8');
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), d = distOut(x, z);
       c.copy(near).lerp(far, smooth(4, 60, d) * (1 - 0.7 * smooth(-6, 14, x + z)));
@@ -162,12 +232,14 @@ export function scenery(o, rnd, look) {
       let under = 0;  // soft shade below the trees (not those in front: they come and go)
       for (const t of spots) { if (t.front) continue; const dx = x - t.x, dz = z - t.z, r = t.h * 0.42; if (dx * dx + dz * dz < r * r) under = Math.max(under, 1 - Math.hypot(dx, dz) / r); }
       c.lerp(shade, Math.min(0.6, under * 0.9));
+      if (look.cover) c.lerp(SNOW, look.cover(x, z) * (1 - under * 0.35));
       c.lerp(warm, 0.38 * (1 - smooth(0, 4.5, d)));  // the room's light on the snow
       c.toArray(col, i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const ground = new THREE.Mesh(geo, flat());
+    const ground = new THREE.Mesh(geo, flatMat());
     ground.raycast = () => {};
+    if (!look.night) outdoor(ground);
     scene.add(ground);
   }
 
@@ -202,7 +274,7 @@ export function scenery(o, rnd, look) {
     });
   });
   // some of these move, so they are looked at every time
-  ticks.push(() => { for (const p of props) p.obj.visible = !hidesRoom(p.obj.position.x, p.obj.position.z, p.h); });
+  ticks.push(() => { for (const p of props) p.obj.visible = (!p.on || !!p.on()) && !hidesRoom(p.obj.position.x, p.obj.position.z, p.h); });
 
   // ---------- lights that take turns ----------
   const bulbMats = look.lights.map((c) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.45), emissive: c, emissiveIntensity: 1 }));
@@ -228,10 +300,11 @@ export function scenery(o, rnd, look) {
   const outside = (x, z) => Math.abs(x) > ROOM_X + 0.4 || Math.abs(z) > ROOM_Z + 0.4;
   function leaves(geo, colors, count, dim, falling = 0) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), count);
+    if (!look.night) outdoor(m);
     const at = new THREE.Object3D(), c = new THREE.Color(), still = (mesh) => { mesh.raycast = () => {}; mesh.frustumCulled = false; scene.add(mesh); };
     for (let i = 0; i < count; i++) {
       let x, z;
-      do { x = (rnd() - 0.5) * 66; z = (rnd() - 0.5) * 60; } while (!outside(x, z) || (look.clear && look.clear(x, z)));
+      do { x = (rnd() - 0.5) * 66; z = (rnd() - 0.5) * 60; } while (!outside(x, z) || (look.street && look.street(x, z)));
       at.position.set(x, height(x, z) + 0.05, z); at.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6.3, (rnd() - 0.5) * 0.5); at.scale.setScalar(0.8 + rnd() * 0.9); at.updateMatrix();
       m.setMatrixAt(i, at.matrix); m.setColorAt(i, c.set(colors[i % colors.length]).multiplyScalar(dim + rnd() * 0.3));
     }
@@ -256,5 +329,38 @@ export function scenery(o, rnd, look) {
     });
   }
 
-  return { ticks, props, height, flat, bulb, leaves };
+  // ---------- slowly falling snow: everywhere but inside the room ----------
+  function snowfall(N) {
+    const SPAN = 46, TOP = 22, p = new Float32Array(N * 3), v = [];
+    const put = (i, y) => {
+      let x, z;
+      do { x = (rnd() - 0.5) * 2 * SPAN; z = (rnd() - 0.5) * 2 * SPAN; } while (!outside(x, z));
+      p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
+    };
+    for (let i = 0; i < N; i++) { put(i, GROUND + rnd() * (TOP - GROUND)); v.push({ fall: 0.32 + rnd() * 0.42, sway: rnd() * 6.3 }); }
+    const geo = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(p, 3);
+    geo.setAttribute('position', attr);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+    const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    const flakes = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), color: '#eef4ff', size: 5 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
+    flakes.frustumCulled = false; flakes.raycast = () => {};
+    scene.add(flakes);
+    if (!REDUCED) ticks.push((t, dt) => {
+      for (let i = 0; i < N; i++) {
+        p[i * 3 + 1] -= v[i].fall * dt;
+        p[i * 3] += Math.sin(t * 0.45 + v[i].sway) * dt * 0.32; p[i * 3 + 2] += Math.cos(t * 0.3 + v[i].sway * 2) * dt * 0.16;
+        const inside = !outside(p[i * 3], p[i * 3 + 2]);
+        if (inside || p[i * 3 + 1] < GROUND) put(i, inside ? p[i * 3 + 1] : TOP);
+      }
+      attr.needsUpdate = true;
+    });
+  }
+
+  setDay();
+  let checked = 0;
+  ticks.push((t) => { if (t - checked > 5) { checked = t; setDay(); } });
+  const floor = (x, z) => height(x, z) + (look.above ? look.above(x, z) : 0);  // to stand on: the pavement, too
+  return { ticks, props, height: floor, bulb, leaves, snowfall, day, outdoor, setDay };
 }
