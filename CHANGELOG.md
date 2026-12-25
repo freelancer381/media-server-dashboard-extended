@@ -5,6 +5,8 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-25
+
 Added:
 - **Autumn** edition of the office (September 22 to November 30, around Halloween): golden and red trees, falling leaves, somebody raking them, somebody jumping into the pile, and a kite. It comes by itself like the others; other dates, always or off: Settings → Look. Preview: `?autumn`.
 - **From autumn to winter:** the first snow falls in the middle of November and stays a little longer each day, on the grass, the street and the roofs of the houses, until everything is covered at Christmas. It follows the dates of the winter edition.
