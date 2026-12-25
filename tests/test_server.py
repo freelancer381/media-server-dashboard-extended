@@ -372,6 +372,58 @@ class Season(unittest.TestCase):
         self.assertEqual(json.loads(server.payload())["season"], "")
 
 
+class Audit101(unittest.TestCase):
+    """Found in the audit after 1.0.0."""
+
+    def setUp(self):
+        server.failures.clear()
+
+    tearDown = setUp
+
+    def test_parallel_tries_dont_get_around_the_lockout(self):
+        from concurrent.futures import ThreadPoolExecutor
+        checked = []
+        with ThreadPoolExecutor(40) as pool:
+            res = list(pool.map(lambda _: server.password_try("1.2.3.4", lambda: checked.append(1)), range(40)))
+        self.assertEqual((len(checked), res.count("wrong"), res.count("locked")), (server.MAX_ATTEMPTS, server.MAX_ATTEMPTS, 40 - server.MAX_ATTEMPTS))
+        self.assertEqual(server.password_try("5.6.7.8", lambda: True), "ok")  # others can still sign in
+        server.failures["1.2.3.4"][1] = time.time() - 1  # the lockout is over
+        self.assertEqual(server.password_try("1.2.3.4", lambda: True), "ok")
+        self.assertNotIn("1.2.3.4", server.failures)
+
+    def test_an_ipv6_network_counts_as_one(self):
+        self.assertEqual(server.address_group("2001:db8:1:2::5"), server.address_group("2001:db8:1:2:ffff::1"))
+        self.assertNotEqual(server.address_group("2001:db8:1:2::5"), server.address_group("2001:db8:1:3::5"))
+        self.assertEqual([server.address_group(x) for x in ("10.0.0.1", "::ffff:10.0.0.1", "odd")], ["10.0.0.1", "10.0.0.1", "odd"])
+
+    def test_addresses_that_would_stop_the_service(self):
+        for bad in ("http://10.0.0.1:99999", "http://10.0.0.1:0", "http://[::1", "http://a b", "http://x:port"):
+            with self.subTest(bad), self.assertRaisesRegex(ValueError, "invalid URL"):
+                server.build_config(wizard(apps={"radarr": {"enabled": True, "url": bad, "api_key": "k"}}))
+        with self.assertRaisesRegex(ValueError, "invalid IP:port"):
+            server.build_config(wizard(home={"enabled": True, "tiles": [{"name": "X", "check": "10.0.0.1:99999"}]}))
+        # one that was saved before is left out, the others work
+        apps = server.configured_apps({"apps": {"radarr": {"url": "http://x:99999", "api_key": "k"}, "sonarr": {"url": "http://x:8989", "api_key": "k"}}})
+        self.assertEqual([a["key"] for a in apps], ["sonarr"])
+        self.assertIsNone(server.reachable("127.0.0.1", 99999))
+
+    def test_keys_dont_follow_a_redirect_to_another_host(self):
+        import urllib.request
+        def after(url, to):
+            req = urllib.request.Request(url, headers={"X-Api-Key": "k", "Authorization": "t", "Cookie": "c", "Accept": "a/b"})
+            new = server.KeepKeysHome().redirect_request(req, None, 302, "", {}, to)
+            return sorted(k.lower() for k in new.headers)
+        everything = ["accept", "authorization", "cookie", "x-api-key"]
+        self.assertEqual(after("http://radarr:7878/a", "http://radarr:7878/b"), everything)
+        self.assertEqual(after("http://radarr/a", "https://radarr/a"), everything)  # a proxy that wants https
+        self.assertEqual(after("http://radarr/a", "http://evil/a"), ["accept"])
+        self.assertEqual(after("http://nas:7878/a", "http://nas:9999/a"), ["accept"])  # another service on the same machine
+        self.assertEqual(after("https://radarr/a", "http://radarr/a"), ["accept"])
+
+    def test_counts_are_numbers_whatever_an_app_sends(self):
+        self.assertEqual([server.whole(x) for x in (7, "12", "3.9", None, "<img src=x>", [1], -4, float("inf"))], [7, 12, 3, 0, 0, 0, 0, 0])
+
+
 class CaddyHelper(unittest.TestCase):
     """scripts/msd-caddy.py (root) writes Caddy's site; it must match the app's view and let nothing odd through."""
 

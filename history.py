@@ -6,6 +6,7 @@ per day: what was downloaded by which client, and what happened in the live feed
 `stats.json` in the data folder now and then and when the dashboard stops.
 """
 import json
+import math
 import os
 import threading
 import time
@@ -53,6 +54,14 @@ class Recorder:
     def add(self, values, now=None):
         """One sample of several series, e.g. {"cpu": 12.5, "rx": 1e6}. None values are skipped."""
         now = self.clock() if now is None else now
+        good = {}
+        for k, v in values.items():  # one odd value (an app's nonsense) must not spoil the others or the file
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(v):
+                good[k] = v
         with self.lock:
             for name, (step, keep) in TIERS.items():
                 b = self.open[name]
@@ -60,9 +69,7 @@ class Recorder:
                 if b["start"] is not None and start != b["start"]:
                     self._close(name)
                 b["start"] = start
-                for k, v in values.items():
-                    if v is None:
-                        continue
+                for k, v in good.items():
                     s = b["sums"].setdefault(k, [0.0, 0, float("-inf")])
                     s[0] += float(v)
                     s[1] += 1

@@ -67,6 +67,12 @@ class Recorder(unittest.TestCase):
         self.r.add_bytes("rd", -5)  # a counter going back never takes bytes away
         self.assertEqual(self.r.downloaded("rd", 1), 100)
 
+    def test_an_odd_value_doesnt_spoil_the_rest(self):
+        self.r.add({"cpu": 5, "queue": "<b>", "rx": float("nan"), "tx": None}, T0)
+        self.assertEqual(self.r.series("minute")["s"], {"cpu": [[5.0, 5.0]]})  # used to divide by zero from here on
+        self.r.add({"cpu": 7}, T0 + 60)
+        self.assertEqual(len(self.r.series("minute")["t"]), 2)
+
     def test_broken_file_starts_empty(self):
         with open(self.path, "w") as f:
             f.write('{"tiers": {"minute": {"t": [1, 2], "s": {"cpu": [[1, 1]]}}}, "days": []}')

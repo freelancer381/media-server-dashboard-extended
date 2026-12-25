@@ -5,6 +5,17 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Security:
+- The lockout after eight wrong passwords could be got around by sending many tries at the same time. Tries are counted before they are checked now, an IPv6 network counts as one visitor, and at most two passwords are checked at once. Confirming an update and changing the password have the same limit.
+- An app's API key was sent along when the app redirected to another server. It now stays with the app's own address (or the same host moving from http to https).
+- A manipulated answer from SABnzbd could run a script on the dashboard page (its queue count was shown as it came).
+
+Fixed:
+- An address with an impossible port, such as `http://192.168.1.5:99999`, could be saved and then kept the service from starting. It is refused now, and one that is already saved is left out so it can be corrected.
+- Saving the settings failed with "invalid JSON" once the uploaded tile icons added up to more than 64 KB.
+- One nonsensical value from an app could stop the statistics for good; it is skipped now. After resetting the team board and restarting, the statistics stopped counting feed events; they go on counting.
+- Unexpected data gets a clear error instead of a dropped connection, and many pages opening at once are no longer turned away.
+
 ## 1.0.0 - 2026-12-25
 
 Added:

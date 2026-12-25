@@ -177,6 +177,12 @@ def main():
         check(c.req("POST", "/api/alerts/snooze", {"key": "Memory|Memory is running low", "for": "1d"}, headers={"Cookie": ""})[0] == 401, "but only when signed in")
         check(c.req("POST", "/api/alerts/snooze", "key=Memory%7Cx&for=forever", ctype="application/x-www-form-urlencoded")[0] == 415, "and only as JSON")
 
+        for odd in ("[]", "null", "[" * 50000, '{"hour": "x"}'):
+            check(c.req("POST", "/api/update/settings", odd)[0] == 400, f"odd JSON gets an answer: {odd[:12]}")
+        icon = "data:image/png;base64," + "A" * 60000
+        s, _, d = c.req("POST", "/setup/save", {"user": "bad name", "home": {"tiles": [{"name": str(i), "url": "http://x", "icon": icon} for i in range(20)]}})
+        check(s == 400 and "User name" in json.loads(d)["error"], "settings with many uploaded icons are read in full")
+
         s, _, d = c.req("GET", "/api/update")
         check(s == 200 and json.loads(d)["managed"], "updates are managed")
         check(c.req("POST", "/api/update/check", {})[0] == 200, "check requested")

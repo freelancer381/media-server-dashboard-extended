@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import ipaddress
 import html
+import http.client
 import http.cookies
 import itertools
 import json
@@ -114,6 +115,7 @@ WEBHOOK_TOKEN = CONFIG.get("webhook_token") or ""
 settings_updates = lambda: CONFIG.get("updates") or {}
 LIVE = livemod.Live(DATA, enabled=GAME.get("enabled", True))
 STATS = historymod.Recorder(os.path.join(DATA, "stats.json"))  # the long-term numbers for /stats
+LIVE.next_id = max(LIVE.next_id, STATS.last_event + 1)  # after "Reset" and a restart the numbering would start over, and the statistics count by it
 STARTED = time.time()
 # The root-owned update service (scripts/install-in-container.sh): its settings, and where it takes requests.
 UPDATER_CONF = os.environ.get("MSD_UPDATER_CONF") or "/etc/media-server-dashboard/updater.json"
@@ -165,16 +167,25 @@ def make_app(key, a, base=None):
     }
 
 
+def try_app(key, a, base=None):
+    """[app], or [] for a saved address nobody can read: the service starts anyway, so it can be corrected."""
+    try:
+        return [make_app(key, a, base)]
+    except ValueError as e:
+        print(f"{key}: left out, its address is not valid ({e})", flush=True)
+        return []
+
+
 def configured_apps(cfg):
     apps = []
     for key, base in BUILTIN.items():
         a = (cfg.get("apps") or {}).get(key) or {}
         # NZBGet and qBittorrent may run without a password; every other app needs its API key.
         if a.get("url") and (a.get("api_key") or key in LOGIN_KEYS) and a.get("enabled", True):
-            apps.append(make_app(key, a, base))
+            apps += try_app(key, a, base)
     for i, a in enumerate(cfg.get("custom_apps") or []):
         if a.get("url") and a.get("name") and a.get("enabled", True):
-            apps.append(make_app("custom-" + re.sub(r"[^a-z0-9]+", "-", a["name"].lower()).strip("-"), a))
+            apps += try_app("custom-" + re.sub(r"[^a-z0-9]+", "-", a["name"].lower()).strip("-"), a)
     return apps
 
 
@@ -226,13 +237,48 @@ def ssl_context(verify=True, ca_file=None):
 
 DEFAULT_SSL = ssl_context()
 INSECURE_SSL = ssl_context(False)
-FAIL = (OSError, ValueError, KeyError, TypeError, IndexError, urllib.error.URLError)
+FAIL = (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, http.client.HTTPException, urllib.error.URLError)
+
+
+class KeepKeysHome(urllib.request.HTTPRedirectHandler):
+    """Follows redirects, but an app's key stays with the app: the same address, or the same host moving up to
+    https. Another port on the host is another service."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new:
+            was, now = origin_of(req.full_url), origin_of(new.full_url)
+            if not was or not now or not (now == was or (now[1] == was[1] and (was[0], now[0]) == ("http", "https"))):
+                for k in list(new.headers):
+                    if k.lower() not in ("accept", "user-agent"):
+                        del new.headers[k]
+        return new
+
+
+openers = {}  # one per certificate setting
+
+
+def fetch(req, timeout, context=None):
+    context = context or DEFAULT_SSL
+    if context not in (DEFAULT_SSL, INSECURE_SSL):
+        return urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), KeepKeysHome).open(req, timeout=timeout)
+    if context not in openers:
+        openers[context] = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), KeepKeysHome)
+    return openers[context].open(req, timeout=timeout)
+
+
+def whole(v):
+    """A count from an app's answer as a number, whatever it sent."""
+    try:
+        return max(0, int(float(v or 0)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def http_get(url, headers=None, timeout=6, context=None, raw=False):
     req = urllib.request.Request(url, headers={"Accept": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout, context=context or DEFAULT_SSL) as r:
-        return r.read(65536) if raw else json.load(r)
+    with fetch(req, timeout, context) as r:
+        return r.read(65536) if raw else json.load(r, parse_constant=lambda _: None)  # NaN would break the pages' JSON
 
 
 def app_url(a, path):
@@ -265,7 +311,7 @@ def reachable(host, port, timeout=3):
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return (time.time() - started) * 1000
-    except (OSError, TypeError):
+    except (OSError, TypeError, ValueError, OverflowError):
         return None
 
 
@@ -1091,7 +1137,7 @@ def read_activity():
 
 def dl_named(name):
     """One download client's own state, by its name."""
-    return next((s for k, s in dl_state.items() if BY_KIND.get(k, {}).get("name") == name), {})
+    return next((s for k, s in list(dl_state.items()) if BY_KIND.get(k, {}).get("name") == name), {})
 
 
 def up_next(name, n=5):
@@ -1203,6 +1249,7 @@ def read_sab():
     try:
         q = app_get(a, "queue&limit=60")["queue"]  # enough to find the next few of Radarr's and of Sonarr's
         failed = app_get(a, "history&limit=1&failed_only=1")["history"].get("noofslots", 0)
+        failed = whole(failed)
         st = app_get(a, "server_stats")
     except FAIL:
         dl_done(a, {"ok": False, "client": a["name"]})
@@ -1230,10 +1277,10 @@ def read_sab():
     dl_done(a, {
         "ok": True, "client": a["name"], "version": q.get("version"), "paused": bool(q.get("paused")),
         "speed": num(q.get("kbpersec")) * 1024, "left": num(q.get("mbleft")) * 1048576, "eta": q.get("timeleft"),
-        "queueTotal": q.get("noofslots_total", 0),
+        "queueTotal": whole(q.get("noofslots_total")),
         "queue": [{"id": s.get("nzo_id"), "title": html.unescape(s.get("filename") or ""), "pct": num(s.get("percentage")), "left": s.get("timeleft"), "size": s.get("size"), "state": s.get("status")} for s in q.get("slots", [])],
         "failed": failed,
-        "totals": {k: st.get(k, 0) for k in ("day", "week", "month", "total")},
+        "totals": {k: whole(st.get(k)) for k in ("day", "week", "month", "total")},
     })
 
 
@@ -1244,7 +1291,7 @@ def nzb_call(a, method, *params, timeout=8):
         headers["Authorization"] = "Basic " + base64.b64encode(f"{a.get('username', '')}:{a['api_key']}".encode()).decode()
     body = json.dumps({"method": method, "params": list(params), "id": 1}).encode()
     req = urllib.request.Request(a["url"] + "/jsonrpc", data=body, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout, context=DEFAULT_SSL if a["verify"] else INSECURE_SSL) as r:
+    with fetch(req, timeout, DEFAULT_SSL if a["verify"] else INSECURE_SSL) as r:
         out = json.load(r)
     if out.get("error"):
         raise ValueError(str(out["error"])[:200])
@@ -1340,7 +1387,7 @@ def qb_login(a, jar):
     # qBittorrent refuses requests whose Referer/Origin isn't its own address (CSRF protection).
     req = urllib.request.Request(a["url"] + "/api/v2/auth/login", data=body, headers={
         "Referer": a["url"], "Origin": a["url"], "Content-Type": "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(req, timeout=8, context=DEFAULT_SSL if a["verify"] else INSECURE_SSL) as r:
+    with fetch(req, 8, DEFAULT_SSL if a["verify"] else INSECURE_SSL) as r:
         text = r.read(256).decode(errors="replace").strip()
         cookie = "; ".join(c.split(";", 1)[0].strip() for c in r.headers.get_all("Set-Cookie") or [])
     if not text.lower().startswith("ok"):
@@ -1705,7 +1752,7 @@ def stats_payload(rng):
         "series": STATS.series(tier, since=now - span), "days": STATS.day_counts(days), "since": int(STATS.since * 1000),
         "clients": names, "live": {k: list(v) for k, v in history.items()},
         "system": state["system"], "proxmox": state["proxmox"], "disks": state["disks"], "network": state["network"],
-        "services": state["services"], "downloads": {k: v for k, v in dl_state.items()}, "sab": state["sab"],
+        "services": state["services"], "downloads": dict(dl_state), "sab": state["sab"],
         "library": {k: {x: state[k].get(x) for x in ("version", "library", "missing", "nerd")} for k in ("radarr", "sonarr") if state[k].get("ok")},
         "prowlarr": {x: state["prowlarr"].get(x) for x in ("version", "indexers", "stats") if state["prowlarr"].get("ok")},
         # "jellyfin" is the media server that fills the Home Cinema card, Plex too (its name is in "app").
@@ -1897,7 +1944,41 @@ def save_settings(**changes):
 
 
 # ---------- accounts ----------
-failures = {}  # ip -> [attempts, locked until]
+failures = {}  # who (an address, or "confirm") -> [attempts, locked until, last try]
+failures_lock = threading.Lock()
+hashing = threading.BoundedSemaphore(2)  # checking a password costs a processor core for a moment: two at a time
+
+
+def password_try(who, check):
+    """One password attempt: "ok", "wrong" or "locked". It is counted before it is checked, so many tries at
+    once don't get around the lockout."""
+    now = time.time()
+    with failures_lock:
+        attempts, until, _ = failures.get(who, (0, 0, 0))
+        if until > now:
+            return "locked"
+        attempts = 1 if until else attempts + 1  # a finished lockout starts counting again
+        failures[who] = [attempts, now + LOCKOUT if attempts >= MAX_ATTEMPTS else 0, now]
+        if len(failures) > 5000:  # forget old entries instead of growing with every address that ever failed
+            for k in [k for k, v in failures.items() if now - v[-1] > 3600 and v[1] < now]:
+                failures.pop(k, None)
+    with hashing:
+        good = check()
+    if good:
+        with failures_lock:
+            failures.pop(who, None)
+        return "ok"
+    return "wrong"
+
+
+def address_group(ip):
+    """Whoever has one IPv6 address has a whole /64 of them: they count as one."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    a = getattr(a, "ipv4_mapped", None) or a
+    return str(ipaddress.ip_network(f"{a}/64", strict=False)) if a.version == 6 else str(a)
 hook_times = deque()  # when the last webhooks came in, for a simple limit per minute
 ITERATIONS = 600_000  # OWASP 2023 for PBKDF2-SHA256; hashes made with fewer keep working
 
@@ -2121,9 +2202,13 @@ def wizard_test(req):
 
 def clean_url(u):
     u = (u or "").strip().rstrip("/")
-    p = urllib.parse.urlparse(u)
-    if p.scheme not in ("http", "https") or not p.hostname:
-        raise ValueError(f"invalid URL: {u or '(empty)'}")
+    try:
+        p = urllib.parse.urlparse(u)
+        good = p.scheme in ("http", "https") and p.hostname and p.port != 0  # .port raises when it is out of range
+    except ValueError:
+        good = False
+    if not good or re.search(r"[\x00-\x20\x7f]", u):
+        raise ValueError(f"invalid URL: {u[:100] or '(empty)'}")
     return u
 
 
@@ -2143,8 +2228,11 @@ def build_config(req):
     pw = req.get("password") or ""
     if pw and old.get("auth", {}).get("hash"):
         a = old["auth"]
-        cur = hash_password(req.get("current_password") or "", a["salt"], a.get("iterations", ITERATIONS))["hash"]
-        if not hmac.compare_digest(cur, a["hash"]):
+        given = str(req.get("current_password") or "")
+        result = password_try("confirm", lambda: hmac.compare_digest(hash_password(given, a["salt"], a.get("iterations", ITERATIONS))["hash"], a["hash"])) if given else "wrong"
+        if result == "locked":
+            raise ValueError("Too many wrong passwords, try again in a few minutes")
+        if result != "ok":
             raise ValueError("To set a new password, enter the current one")
     if pw:
         if len(pw) < 10:
@@ -2224,6 +2312,9 @@ def build_config(req):
         if url:
             url = clean_url(url)
         if check and not re.fullmatch(r"\[?[A-Za-z0-9.:-]+\]?(:\d{1,5})?", check):
+            raise ValueError(f"{name}: invalid IP:port")
+        port = re.search(r":(\d+)$", check)
+        if port and not 1 <= int(port[1]) <= 65535 and check.count(":") == 1:
             raise ValueError(f"{name}: invalid IP:port")
         if not url and not check:
             raise ValueError(f"{name}: enter a URL or IP:port")
@@ -2337,6 +2428,7 @@ class BadRequest(Exception):
 class Server(ThreadingHTTPServer):
     """At most MAX_CONNECTIONS requests at a time; further connections are closed at once instead of each
     taking a thread (open pages hold one each for the live stream)."""
+    request_queue_size = 128  # connections waiting to be accepted; Python's 5 drops some when many pages come at once
     daemon_threads = True
     MAX_CONNECTIONS = 200
 
@@ -2513,9 +2605,11 @@ class Handler(BaseHTTPRequestHandler):
             cached = poster_cache.get(url)
         if not cached:
             try:
-                with urllib.request.urlopen(url, timeout=8, context=DEFAULT_SSL) as r:
+                with fetch(url, 8) as r:
                     cached = (r.read(2_000_000), r.headers.get("Content-Type", "image/jpeg"))
-            except OSError:
+                if not re.match(r"image/(jpeg|png|webp|gif|avif)\b", cached[1]):
+                    raise ValueError("not a picture")
+            except (OSError, ValueError, http.client.HTTPException):
                 return self.reply(502, b"Poster unavailable", "text/plain")
             with poster_lock:
                 poster_cache[url] = cached
@@ -2589,13 +2683,28 @@ class Handler(BaseHTTPRequestHandler):
             size = -1
         if size < 0:
             raise BadRequest("invalid Content-Length")
-        return self.rfile.read(min(size, limit))
+        if size > limit:
+            raise BadRequest("too large")
+        return self.rfile.read(size)
+
+    def json_body(self, limit=65536):
+        """A JSON object, or a 400 that says so."""
+        try:
+            req = json.loads(self.body(limit) or b"{}")
+        except (ValueError, RecursionError):
+            raise BadRequest("invalid JSON")
+        if not isinstance(req, dict):
+            raise BadRequest("a JSON object is expected")
+        return req
 
     def do_POST(self):
         try:
             return self.post()
         except BadRequest as e:
             return self.json(400, {"ok": False, "error": str(e)})
+        except (AttributeError, TypeError, KeyError, ValueError, RecursionError) as e:  # fields of a kind nobody expects
+            print(f"{self.path.split('?')[0][:40]}: {type(e).__name__}", flush=True)
+            return self.json(400, {"ok": False, "error": "unexpected data"})
 
     def post(self):
         path = self.path.split("?")[0]
@@ -2613,21 +2722,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(401, {"ok": False, "error": "sign-in needed"})
             if not self.same_origin_json():
                 return self.json(415, {"ok": False, "error": "JSON expected"})
-            try:
-                req = json.loads(self.body() or b"{}")
-            except ValueError:
-                return self.json(400, {"ok": False, "error": "invalid JSON"})
-            return self.json(*self.update_action(path, req))
+            return self.json(*self.update_action(path, self.json_body()))
         if path in ("/setup/test", "/setup/save"):
             # JSON only, and from this page: a form on another site can't send either.
             if not self.headers.get("Content-Type", "").startswith("application/json"):
                 return self.json(415, {"error": "JSON expected"})
             if not self.may_setup():
                 return self.json(401, {"ok": False, "error": "wrong setup token or not signed in"})
-            try:
-                req = json.loads(self.body() or b"{}")
-            except ValueError:
-                return self.json(400, {"ok": False, "error": "invalid JSON"})
+            req = self.json_body(12_000_000)  # up to 60 tiles with an uploaded icon each
             if path == "/setup/test":
                 return self.json(200, wizard_test(req))
             if DEMO:
@@ -2666,9 +2768,10 @@ class Handler(BaseHTTPRequestHandler):
             return 200, {"ok": True}
         if path == "/api/update/install":
             # Like signing a change: the password again, so an open session alone can't install.
-            if not check_login(AUTH.get("user", ""), req.get("password") or ""):
+            result = password_try("confirm", lambda: check_login(AUTH.get("user", ""), str(req.get("password") or "")))
+            if result != "ok":
                 time.sleep(0.8)
-                return 403, {"ok": False, "error": "wrong password"}
+                return 403, {"ok": False, "error": "wrong password" if result == "wrong" else "too many attempts, try again in a few minutes"}
             avail = update_status().get("available") or {}
             version = str(req.get("version") or "")
             if not re.fullmatch(r"\d+\.\d+\.\d+", version) or version != avail.get("version") or not avail.get("installable"):
@@ -2680,21 +2783,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def login(self):
         ip = self.client_ip()
-        fail = failures.get(ip, [0, 0])
-        if fail[1] > time.time():
-            return self.redirect("/login?e=locked")
         form = urllib.parse.parse_qs(self.body(4096).decode("utf-8", "replace"))
         user, given = form.get("user", [""])[0], form.get("password", [""])[0]
-        if check_login(user, given):
-            failures.pop(ip, None)
+        result = password_try(address_group(ip), lambda: check_login(user, given))
+        if result == "locked":
+            return self.redirect("/login?e=locked")
+        if result == "ok":
             secure = "; Secure" if self.https() else ""
             sid = session_new(ip, self.headers.get("User-Agent", ""))
             return self.redirect("/dashboard" if CONFIG.get("landing") == "dashboard" else "/", f"dash_auth={sid}; Path=/; Max-Age={SESSION_IDLE}; HttpOnly; SameSite=Strict{secure}")
-        attempts = 1 if fail[1] else fail[0] + 1  # a finished lockout starts counting again
-        failures[ip] = [attempts, time.time() + LOCKOUT if attempts >= MAX_ATTEMPTS else 0, time.time()]
-        if len(failures) > 5000:  # forget old entries instead of growing with every address that ever failed
-            for k in [k for k, v in failures.items() if time.time() - v[-1] > 3600 and v[1] < time.time()]:
-                failures.pop(k, None)
         time.sleep(0.8)
         self.redirect("/login?e=1")
 
