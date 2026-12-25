@@ -5,6 +5,11 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+## 1.0.1 - 2026-12-25
+
+Changed:
+- The winter edition of the office now comes by itself every year from December 1 to January 6, without switching it on first. Other dates, always or off: Settings → Look. If you had chosen "Off" in 1.0.0, please choose it once more: 1.0.0 saved it for everyone, so it can't be told apart.
+
 Security:
 - The lockout after eight wrong passwords could be got around by sending many tries at the same time. Tries are counted before they are checked now, an IPv6 network counts as one visitor, and at most two passwords are checked at once. Confirming an update and changing the password have the same limit.
 - An app's API key was sent along when the app redirected to another server. It now stays with the app's own address (or the same host moving from http to https).
