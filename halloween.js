@@ -2,7 +2,7 @@
 // a small graveyard, glowing pumpkins, a bubbling cauldron, paper bats and cobwebs on the walls, and a costume
 // for everyone.
 // Loaded by office.html only while the edition is on (Settings → Look, or ?halloween to preview it).
-import { scenery, dice, ROOM_X, ROOM_Z, GROUND } from './scenery.js';
+import { scenery, pageCss, dice, ROOM_X, ROOM_Z } from './scenery.js';
 
 export function start(o) {
   const { THREE, scene, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED } = o;
@@ -37,21 +37,14 @@ export function start(o) {
     return merged(parts);
   }
 
-  const { ticks, props, height } = scenery(o, rnd, {
+  const { ticks, props, height, leaves } = scenery(o, rnd, {
     name: '🎃 Halloween Edition',
-    css: `
-      #scene { border-radius: 20px; overflow: hidden; background:
-        radial-gradient(circle at 78% 11%, #fff3cf 0 34px, rgba(255, 226, 160, .32) 36px, transparent 190px), linear-gradient(#170f30 0%, #38204f 45%, #7a3a3a 100%); }
-      #feed { background: rgba(26, 16, 42, .78); }
-      @media (min-width: 701px) { .hint { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 94%; padding: 3px 14px; border-radius: 999px; background: rgba(26, 16, 42, .7); color: rgba(255, 240, 224, .92); } }
-      .edition { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: #ffd9b0; background: rgba(255, 140, 40, .16); border: 1px solid rgba(255, 165, 80, .36); }
-      @media (max-width: 700px) { #scene { overflow: visible; } #scene > canvas { border-radius: 16px; } }`,
+    css: pageCss('radial-gradient(circle at 78% 11%, #fff3cf 0 34px, rgba(255, 226, 160, .32) 36px, transparent 190px), linear-gradient(#170f30 0%, #38204f 45%, #7a3a3a 100%)', '26, 16, 42', '#ffd9b0', '255, 150, 60'),
     trees: (merged) => [bareTree(merged, 7), autumnTree(merged, 3, '#d9772c', '#8a3a2a'), bareTree(merged, 21), autumnTree(merged, 5, '#c79a35', '#8f4a26'), bareTree(merged, 40)], kinds: 5,
     haze: '#4d3a70', ground: { near: '#66507a', far: '#2f2450', shade: '#3a2a52', warm: '#ffab5c' },
     lights: ['#ff8a1f', '#a45cff', '#ff8a1f', '#7be04a'],
   });
   const quiet = (obj) => obj.traverse((m) => { m.castShadow = m.receiveShadow = false; m.raycast = () => {}; });
-  const outside = (x, z) => Math.abs(x) > ROOM_X + 0.4 || Math.abs(z) > ROOM_Z + 0.4;
 
   // ---------- pumpkins ----------
   const ribs = (geo) => {
@@ -181,37 +174,8 @@ export function start(o) {
   }));
 
   // ---------- leaves: on the ground, and a few still falling ----------
-  const LEAVES = ['#e0852f', '#c9502a', '#d9a63a', '#a8452f'];
-  {
-    const shape = new THREE.Shape(); shape.moveTo(0, -0.16); shape.quadraticCurveTo(0.13, 0, 0, 0.16); shape.quadraticCurveTo(-0.13, 0, 0, -0.16);
-    const N = 700, geo = new THREE.ShapeGeometry(shape, 3).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N);
-    const at = new THREE.Object3D(), c = new THREE.Color();
-    for (let i = 0; i < N; i++) {
-      let x, z;
-      do { x = (rnd() - 0.5) * 66; z = (rnd() - 0.5) * 60; } while (!outside(x, z));
-      at.position.set(x, height(x, z) + 0.05, z); at.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6.3, (rnd() - 0.5) * 0.5); at.scale.setScalar(0.8 + rnd() * 0.9); at.updateMatrix();
-      m.setMatrixAt(i, at.matrix); m.setColorAt(i, c.set(LEAVES[i % 4]).multiplyScalar(0.62 + rnd() * 0.3));
-    }
-    m.raycast = () => {}; m.frustumCulled = false; scene.add(m);
-
-    const F = 90, falling = new THREE.InstancedMesh(geo, m.material, F), list = [];
-    const put = (l, y) => { do { l.x = (rnd() - 0.5) * 70; l.z = (rnd() - 0.5) * 60; } while (!outside(l.x, l.z)); l.y = y; };
-    for (let i = 0; i < F; i++) { const l = { fall: 0.5 + rnd() * 0.6, sway: rnd() * 6.3 }; put(l, GROUND + rnd() * 14); list.push(l); falling.setColorAt(i, c.set(LEAVES[i % 4])); }
-    falling.raycast = () => {}; falling.frustumCulled = false; scene.add(falling);
-    let first = true;
-    ticks.push((t, dt) => {
-      if (REDUCED && !first) return;
-      first = false;
-      list.forEach((l, i) => {
-        if (!REDUCED) { l.y -= l.fall * dt; l.x += Math.sin(t * 0.9 + l.sway) * dt * 0.7; }
-        if (l.y < GROUND) put(l, 14);
-        if (!outside(l.x, l.z)) put(l, l.y);
-        at.position.set(l.x, l.y, l.z); at.rotation.set(t * l.fall + l.sway, l.sway, Math.sin(t + l.sway)); at.scale.setScalar(1.2); at.updateMatrix();
-        falling.setMatrixAt(i, at.matrix);
-      });
-      falling.instanceMatrix.needsUpdate = true;
-    });
-  }
+  const leaf = new THREE.Shape(); leaf.moveTo(0, -0.16); leaf.quadraticCurveTo(0.13, 0, 0, 0.16); leaf.quadraticCurveTo(-0.13, 0, 0, -0.16);
+  leaves(new THREE.ShapeGeometry(leaf, 3).rotateX(-Math.PI / 2), ['#e0852f', '#c9502a', '#d9a63a', '#a8452f'], 700, 0.62, 90);
 
   // ---------- night in the windows ----------
   {

@@ -501,7 +501,8 @@ poster(-5.3, '#0f4c5c', '#5fcdb4', '🍿');
 // a big digital clock, centred between the whiteboard and the door
 const clockFace = canvasTexture(512, 200, (g, w, h, text) => {
   g.fillStyle = '#141a2e'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#eef2ff'; g.font = '600 150px ui-monospace, Menlo, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const down = (text || '')[0] === '-';  // a countdown, on New Year's Eve
+  g.fillStyle = down ? '#ffd15c' : '#eef2ff'; g.font = `600 ${down ? 126 : 150}px ui-monospace, Menlo, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text || '', w / 2, h / 2 + 8);
 });
 const CLOCK_Z = (1.0 + 3.25) / 2;
@@ -538,7 +539,7 @@ function monstera(x, z, s = 1) {
 }
 const beforeCorner = scene.children.length;
 monstera(11.2, -8.2, 1.2);
-const cornerPlant = scene.children.slice(beforeCorner);  // makes room for the Christmas tree or the cauldron
+const cornerPlant = scene.children.slice(beforeCorner);  // makes room for what a season puts there
 bush(-11.3, -5.6); snake(-0.95, -8.5, 0.7); bush(11.2, 8.2, 1.1); snake(-0.2, 8.4, 1.1); monstera(11.3, 1.4, 0.9); bush(-11.3, 3.4, 0.8);
 
 // ---------- break room ----------
@@ -1126,6 +1127,7 @@ function updateBoard(d) {
 const toonSteps = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 185, 185, 185, 255, 255, 255, 255, 255]), 3, 1);
 toonSteps.minFilter = toonSteps.magFilter = THREE.NearestFilter;
 toonSteps.needsUpdate = true;
+const toonPainted = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonSteps });  // several colours in one part
 const toonMats = new Map();
 function toon(color) {
   const key = color.getHexString();
@@ -1149,7 +1151,7 @@ function cartoon(rootObj) {
   rootObj.traverse((o) => { if (o.isMesh) meshes.push(o); });
   for (const m of meshes) {
     if (m.material.transparent) continue;
-    m.material = toon(m.material.color);
+    m.material = m.material.vertexColors ? toonPainted : toon(m.material.color);
     if (m.userData.noOutline) continue;
     if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
     if (m.geometry.boundingSphere.radius < 0.05) continue;
@@ -1779,8 +1781,8 @@ function updateBanner(d) {
     }
   }
 }
-// The seasonal editions (Settings → Look, or ?winter and ?halloween to preview them): their scenery is only loaded when one is on.
-const EDITIONS = ['winter', 'halloween'];
+// The seasonal editions (Settings → Look, or ?winter, ?newyear, ?spring, ?summer, ?halloween to preview them): their scenery is only loaded when one is on.
+const EDITIONS = ['winter', 'newyear', 'spring', 'summer', 'halloween'];
 let edition = null, look = null, latest = null;
 const lookOf = (d) => { const q = new URLSearchParams(location.search); return EDITIONS.find((e) => q.has(e)) || (EDITIONS.includes(d.season) ? d.season : 'plain'); };
 function chooseLook(d) {
@@ -1791,7 +1793,7 @@ function chooseLook(d) {
   look = lookOf(d);
   if (look === 'plain') return true;
   latest = d;
-  import(`/${look}.js`).then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED }); })
+  import(`/${look}.js`).then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, box, cyl, ball, capsule, torus, group, canvasTexture, outline, toonSteps, REDUCED }); })
     .catch((e) => console.error(look, 'edition:', e))  // then the office as it always is
     .finally(() => { const now = latest; latest = null; render(now); });
   return false;
@@ -2218,7 +2220,7 @@ function frame() {
   animateFire(t, dt);
   if (edition) edition.tick(t, dt);
   const now = new Date();
-  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const hhmm = (edition && edition.clock && edition.clock(now)) || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   if (hhmm !== clockFace.shown) { clockFace.shown = hhmm; clockFace.redraw(hhmm); }
   controls.update();
   renderer.render(scene, camera);

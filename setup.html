@@ -659,6 +659,9 @@ $('updHour').addEventListener('change', saveUpdSettings);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const two = (n) => String(n).padStart(2, '0');
 const EDITIONS = [  // key in the settings, name, preview, about
+  ['newyear', 'New Year', 'newyear', 'The winter office at night, with fireworks over the forest, balloons, confetti and party hats. The office clock counts down the last hour of the year. While it runs, it takes the place of the winter edition.'],
+  ['spring', 'Spring', 'spring', 'Easter and spring: a meadow with blossoming trees, flowers and butterflies, the Easter Bunny and hidden eggs. The dates cover every Easter.'],
+  ['summer', 'Summer', 'summer', 'Summer holidays like in the 90s: a street in front of the office with kids on skateboards, inline skates and a BMX, hopscotch, a boombox and an ice cream truck.'],
   ['halloween', 'Halloween', 'halloween', 'A moonlit autumn forest with bats, ghosts, gravestones and glowing pumpkins, a bubbling cauldron, and costumes for everyone.'],
   ['season', 'Winter', 'winter', 'Snow and a snowy forest around the office, a Christmas tree with ornaments and lights, and winter hats for everyone.'],
 ];
@@ -761,7 +764,7 @@ function collect() {
   const pveOn = $('pveOn').checked;
   return {
     title: $('title').value.trim(), landing: (document.querySelector('input[name=landing]:checked') || {}).value || 'office',
-    season: edition('season'), halloween: edition('halloween'), user: $('user').value.trim(), password: $('pw').value, current_password: $('curPw').value,
+    ...Object.fromEntries(EDITIONS.map(([key]) => [key, edition(key)])), user: $('user').value.trim(), password: $('pw').value, current_password: $('curPw').value,
     domain: addrMode() === 'ip' ? '' : $('domain').value.trim(), behind_proxy: addrMode() === 'proxy', tls: document.querySelector('input[name=tls]:checked').value, ip_access: $('ipAccess').checked,
     proxmox: pveOn ? pveInput() : {},
     // Without a successful connection test the lists aren't shown; keep what was saved instead of clearing it.

@@ -172,9 +172,10 @@ def main():
         check(s == 200 and json.loads(d)["display"] == "fullscreen", "the web app manifest is public")
         check(c.req("GET", "/kiosk.js", headers={"Cookie": ""})[0] == 200 and c.req("GET", "/icon-192.png", headers={"Cookie": ""})[0] == 200, "and so are its script and icons")
         conf = json.loads(c.req("GET", "/setup/config")[2])
-        check(all(c.req("GET", f"/{n}.js")[0] == 200 for n in ("scenery", "winter", "halloween")), "the seasonal editions are there")
-        check(conf["season"] == {"mode": "auto", "from": "12-01", "to": "01-06"} and conf["halloween"] == {"mode": "auto", "from": "10-18", "to": "11-01"},
-              "they come by themselves: Halloween from October 18, winter from December 1")
+        check(all(c.req("GET", f"/{n}.js")[0] == 200 for n in ("scenery", "winter", "newyear", "spring", "summer", "halloween")), "the seasonal editions are there")
+        check({k: (conf[k]["mode"], conf[k]["from"], conf[k]["to"]) for k in ("season", "newyear", "spring", "summer", "halloween")}
+              == {"season": ("auto", "12-01", "01-06"), "newyear": ("auto", "12-30", "01-01"), "spring": ("auto", "03-20", "04-30"),
+                  "summer": ("auto", "07-01", "08-31"), "halloween": ("auto", "10-18", "11-01")}, "they come by themselves, each at its time of the year")
 
         check(c.req("POST", "/api/alerts/snooze", {"key": "Memory|Memory is running low", "for": "1d"})[0] == 200, "a problem can be hidden for a day")
         check(c.req("POST", "/api/alerts/snooze", {"key": "Memory|Memory is running low", "for": "1d"}, headers={"Cookie": ""})[0] == 401, "but only when signed in")

@@ -23,9 +23,13 @@ All of them with the made-up data of `python3 server.py --demo`.
 | **Statistics: activity** | **Statistics: library** |
 | <img src="docs/screenshots/stats-activity.jpg" alt="Live feed events per day by kind, a weekday-by-hour heatmap, the busiest apps and how events arrive"> | <img src="docs/screenshots/stats-library.jpg" alt="Library in detail: qualities, resolutions, codecs, HDR, genres, decades, the biggest titles, added per month"> |
 
-<p align="center"><img src="docs/screenshots/office-winter.jpg" alt="The office in the winter edition: a snowy forest around it, a snowman, a Christmas tree and everyone in winter hats" width="100%"></p>
-
-<p align="center"><img src="docs/screenshots/office-halloween.jpg" alt="The office in the Halloween edition: an autumn forest with bats and ghosts, gravestones, pumpkins, a cauldron and everyone in costume" width="100%"></p>
+<p align="center">
+  <img src="docs/screenshots/office-summer.jpg" alt="The office in the summer edition: a street in front of it with kids on a BMX, a skateboard and inline skates, skipping rope and an ice cream truck" width="100%">
+  <img src="docs/screenshots/office-newyear.jpg" alt="The office in the New Year edition: fireworks over a snowy forest at night, balloons, confetti and party hats" width="49%">
+  <img src="docs/screenshots/office-spring.jpg" alt="The office in the spring edition: blossoming trees, painted eggs, bunnies, sheep and the Easter Bunny" width="49%">
+  <img src="docs/screenshots/office-halloween.jpg" alt="The office in the Halloween edition: an autumn forest with bats and ghosts, gravestones, pumpkins, a cauldron and everyone in costume" width="49%">
+  <img src="docs/screenshots/office-winter.jpg" alt="The office in the winter edition: a snowy forest around it, a snowman, a Christmas tree and everyone in winter hats" width="49%">
+</p>
 
 <p align="center"><img src="docs/screenshots/phone-stats.jpg" alt="The statistics on a phone" width="32%"> <img src="docs/screenshots/phone-dashboard.jpg" alt="The dashboard on a phone" width="32%"></p>
 
@@ -35,7 +39,10 @@ All of them with the made-up data of `python3 server.py --demo`.
 - **Office** (`/`, the start page; Settings → Account can open the dashboard after signing in instead): the apps sit at their desks while they're working and wander off to the break room when they're idle. Custom apps join as extra staff.
 - **Live feed** in the office: what the apps do shows up as a chat and as a speech bubble above the worker ("Radarr: imported Dune (2021) in Bluray-2160p"). It comes from the apps' webhooks and from what the dashboard notices itself, pushed live over Server-Sent Events.
 - **Seasonal editions** of the office (Settings → Look). Each comes by itself every year; pick other dates, keep one on all year or switch it off.
-  - **Halloween** (October 18 to November 1): a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron and costumes for everyone. Preview: add `?halloween` to the office's address.
+  - **New Year** (December 30 to January 1): fireworks over the snowy forest, balloons, confetti, party hats, and a wall clock that counts down the last hour of the year. Preview: add `?newyear` to the office's address.
+  - **Spring and Easter** (March 20 to April 30): blossoming trees, painted eggs in the grass, bunnies, sheep and the Easter Bunny. Preview: `?spring`.
+  - **Summer** (July 1 to August 31): summer holidays like in the 90s, with a street in front of the office and kids on a BMX, a skateboard and inline skates, hopscotch, skipping rope, a boombox, an open hydrant and an ice cream truck. Preview: `?summer`.
+  - **Halloween** (October 18 to November 1): a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron and costumes for everyone. Preview: `?halloween`.
   - **Winter** (December 1 to January 6): snow and a snowy forest, a Christmas tree with ornaments and lights, light strings and winter hats for everyone. Preview: `?winter`.
 - **Panic:** if the Proxmox host can't be reached, the server in the office catches fire and the staff run around shouting until it answers again.
 - **Posters** open the title in Plex or Jellyfin (or Radarr/Sonarr); workers open their app.

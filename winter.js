@@ -2,11 +2,12 @@
 // ornaments and lights, light strings on the walls and a winter hat for everyone.
 // Loaded by office.html only while the edition is on (Settings → Look, or ?winter to preview it).
 
-import { scenery, dice, ROOM_X, ROOM_Z, GROUND } from './scenery.js';
+import { scenery, pageCss, dice, ROOM_X, ROOM_Z, GROUND } from './scenery.js';
 
 const SNOW = '#f4f8ff';
 
-export function start(o) {
+/** `other` changes the look: New Year is winter at night. */
+export function start(o, other = {}) {
   const { THREE, scene, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED } = o;
   const rnd = dice(1224);
 
@@ -23,17 +24,10 @@ export function start(o) {
   }
   const { ticks, props, height, bulb } = scenery(o, rnd, {
     name: '❄ Winter Edition',
-    // an evening sky behind the scene
-    css: `
-    #scene { border-radius: 20px; overflow: hidden; background:
-      radial-gradient(60% 40% at 72% 0%, rgba(190, 150, 210, .35), transparent 70%), linear-gradient(#131c3d 0%, #2c3d6b 45%, #4a5f92 100%); }
-    #feed { background: rgba(16, 24, 48, .74); }
-    @media (min-width: 701px) { .hint { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 94%; padding: 3px 14px; border-radius: 999px; background: rgba(16, 24, 48, .66); color: rgba(240, 244, 255, .9); } }
-    .edition { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: #dcebff; background: rgba(140, 190, 255, .16); border: 1px solid rgba(170, 210, 255, .32); }
-    @media (max-width: 700px) { #scene { overflow: visible; } #scene > canvas { border-radius: 16px; } }`,
+    css: pageCss('radial-gradient(60% 40% at 72% 0%, rgba(190, 150, 210, .35), transparent 70%), linear-gradient(#131c3d 0%, #2c3d6b 45%, #4a5f92 100%)', '16, 24, 48', '#dcebff', '150, 200, 255'),
     trees: (merged) => [firGeometry(merged, 4, 1), firGeometry(merged, 5, 0.82), firGeometry(merged, 3, 1.12)], kinds: 3,
     haze: '#7f94c8', ground: { near: '#c2d2ef', far: '#5b70a6', shade: '#5a70a8', warm: '#ffd9a0' },
-    lights: ['#ff5a4f', '#ffd15c', '#5fd37a', '#5cb6ff'],
+    lights: ['#ff5a4f', '#ffd15c', '#5fd37a', '#5cb6ff'], ...other,
   });
 
   // ---------- a snowman in front of the room ----------
@@ -189,5 +183,5 @@ export function start(o) {
     else bobbleHat(p.head, WOOL[(p.i >> 1) % WOOL.length]);
   }
 
-  return { hat, covers: () => true, tick(t, dt) { for (const f of ticks) f(t, dt); } };
+  return { ticks, props, height, hat, covers: () => true, tick(t, dt) { for (const f of ticks) f(t, dt); } };
 }

@@ -348,9 +348,10 @@ class HiddenProblems(unittest.TestCase):
 class Season(unittest.TestCase):
     """The office's seasonal editions: off, always on, or every year between two dates."""
 
-    def on(self, days, winter="off", halloween="off"):
-        off = {"mode": "off", "chosen": True}
-        cfg = {"season": off if winter == "off" else winter, "halloween": off if halloween == "off" else halloween}
+    def on(self, days, winter=None, **others):
+        """What shows on these days when only the named editions are on."""
+        chosen = {"winter": winter, **others}
+        cfg = {key: chosen.get(name) or {"mode": "off", "chosen": True} for name, key in server.SEASON_KEYS.items()}
         return [server.season(cfg, d) for d in days]
 
     def test_range_over_new_year(self):
@@ -361,23 +362,40 @@ class Season(unittest.TestCase):
         self.assertEqual(self.on(("11-14", "11-15", "12-26", "12-27"), {"mode": "auto", "from": "11-15", "to": "12-26"}), ["", "winter", "winter", ""])
         self.assertEqual(self.on(("10-30", "10-31", "11-01"), halloween={"mode": "auto", "from": "10-31", "to": "10-31"}), ["", "halloween", ""])
 
-    def test_both_come_by_themselves(self):
-        self.assertEqual([server.season({}, d) for d in ("10-17", "10-18", "10-31", "11-01", "11-02", "11-30", "12-01", "01-06", "01-07")],
-                         ["", "halloween", "halloween", "halloween", "", "", "winter", "winter", ""])
+    def test_all_come_by_themselves(self):
+        days = {"12-01": "winter", "12-29": "winter", "12-30": "newyear", "12-31": "newyear", "01-01": "newyear", "01-02": "winter", "01-06": "winter", "01-07": "",
+                "03-19": "", "03-20": "spring", "04-30": "spring", "05-01": "", "06-30": "", "07-01": "summer", "08-31": "summer", "09-01": "",
+                "10-17": "", "10-18": "halloween", "11-01": "halloween", "11-02": "", "11-30": ""}
+        self.assertEqual({d: server.season({}, d) for d in days}, days)
+
+    def test_every_edition_is_complete(self):
+        self.assertEqual(set(server.SEASONS), set(server.SEASON_FILES))
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        office, setup, docker = (open(os.path.join(root, f), encoding="utf-8").read() for f in ("office.html", "setup.html", "Dockerfile"))
+        for name in server.SEASONS:
+            with self.subTest(name):
+                self.assertIn(f"/{name}.js", server.STATIC)
+                self.assertTrue(os.path.exists(os.path.join(root, name + ".js")))
+                self.assertIn(f" {name}.js", docker)
+                self.assertIn(f"'{name}'", office)
+                self.assertRegex(setup, rf"'{name}',")
+
+    def test_new_year_off_leaves_the_winter(self):
+        self.assertEqual(server.season({"newyear": {"mode": "off", "chosen": True}}, "12-31"), "winter")
         self.assertEqual(self.on(("10-31", "12-24")), ["", ""])
 
     def test_dates_come_before_always_on(self):
         always, usual = {"mode": "on"}, {"mode": "auto"}
-        self.assertEqual(self.on(("07-01", "10-31", "12-24"), always, usual), ["winter", "halloween", "winter"])
-        self.assertEqual(self.on(("07-01", "10-31", "12-24"), usual, always), ["halloween", "halloween", "winter"])
-        self.assertEqual(self.on(("07-01",), always, always), ["halloween"])
+        self.assertEqual(self.on(("07-01", "10-31", "12-24"), always, halloween=usual), ["winter", "halloween", "winter"])
+        self.assertEqual(self.on(("07-01", "10-31", "12-24"), usual, halloween=always), ["halloween", "halloween", "winter"])
+        self.assertEqual(self.on(("07-01",), always, halloween=always), ["halloween"])
 
     def test_an_off_nobody_chose_becomes_the_default(self):
         old = {"mode": "off", "from": "12-01", "to": "01-06"}
         self.assertEqual([server.saved_season(c)["mode"] for c in ({}, {"season": old}, {"season": {**old, "chosen": True}}, {"season": {**old, "mode": "on"}})],
                          ["auto", "auto", "off", "on"])  # 1.0.0 saved "off" for everyone
         c = server.build_config(wizard(season={"mode": "off"}, halloween={"mode": "off"}))
-        self.assertEqual([server.saved_season(c, n)["mode"] for n in server.SEASONS], ["off", "off"])  # chosen now: they stay off
+        self.assertEqual([server.saved_season(c, n)["mode"] for n in ("winter", "halloween")], ["off", "off"])  # chosen now: they stay off
 
     def test_settings_are_checked_and_kept(self):
         c = server.build_config(wizard(season={"mode": "auto", "from": "11-20", "to": "02-29"}, halloween={"mode": "on", "from": "10-25", "to": "10-31"}))
@@ -387,8 +405,8 @@ class Season(unittest.TestCase):
         self.assertEqual(server.saved_season(c), {"mode": "auto", "from": "12-01", "to": "01-06"})  # not a date: the usual ones
         self.assertEqual(server.saved_season(c, "halloween"), {"mode": "auto", "from": "10-18", "to": "11-01"})
         c = server.build_config(wizard())  # nothing said: the defaults go on applying
-        self.assertFalse({"season", "halloween"} & set(c))
-        self.assertIn(json.loads(server.payload())["season"], ("", "winter", "halloween"))
+        self.assertFalse(set(server.SEASON_KEYS.values()) & set(c))
+        self.assertIn(json.loads(server.payload())["season"], ("", *server.SEASONS))
 
 
 class Audit101(unittest.TestCase):

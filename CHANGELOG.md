@@ -6,7 +6,11 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 ## Unreleased
 
 Added:
-- Halloween edition of the office: a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron, cobwebs, and a costume for everyone. It comes by itself every year from October 18 to November 1; other dates, always or off: Settings → Look. Add `?halloween` to the office's address for a preview.
+- Four more seasonal editions of the office. Each comes by itself every year; other dates, always or off: Settings → Look. Winter stays as it is, with New Year in the middle of it.
+- **New Year** (December 30 to January 1): fireworks over the snowy forest, most of them right after midnight, balloons, confetti, party hats, and a wall clock that counts down the last hour of the year. Preview: add `?newyear` to the office's address.
+- **Spring and Easter** (March 20 to April 30): blossoming trees, flowers, painted eggs in the grass, hopping bunnies, sheep, butterflies and the Easter Bunny. Preview: `?spring`.
+- **Summer** (July 1 to August 31): summer holidays like in the 90s. A street in front of the office with kids who jump a ramp on a BMX, do kickflips, skate, skip rope and play hopscotch, a boombox, an open hydrant and an ice cream truck. Preview: `?summer`.
+- **Halloween** (October 18 to November 1): a moonlit autumn forest with bats and ghosts, a small graveyard, glowing pumpkins, a bubbling cauldron, cobwebs, and a costume for everyone. Preview: `?halloween`.
 
 ## 1.0.1 - 2026-12-25
 

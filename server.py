@@ -196,7 +196,8 @@ DL_NAMES = {a["name"] for a in DOWNLOADERS}
 
 PAGES = {"/": "office.html", "/dashboard": "index.html", "/stats": "stats.html"}  # the office is the start; the dashboard on request
 # Served without a sign-in: browsers fetch a web app's manifest and icons without the login cookie.
-STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), **{f"/{n}.js": (f"{n}.js", "text/javascript; charset=utf-8") for n in ("scenery", "winter", "halloween")}, "/icon-180.png": ("icons/icon-180.png", "image/png"),
+SEASON_FILES = ("winter", "newyear", "spring", "summer", "halloween")  # the office's seasonal editions
+STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), **{f"/{n}.js": (f"{n}.js", "text/javascript; charset=utf-8") for n in ("scenery", *SEASON_FILES)}, "/icon-180.png": ("icons/icon-180.png", "image/png"),
           "/icon-192.png": ("icons/icon-192.png", "image/png"), "/icon-512.png": ("icons/icon-512.png", "image/png"),
           "/icon-maskable-512.png": ("icons/icon-maskable-512.png", "image/png")}
 MANIFEST = {"name": "Media Server Dashboard", "short_name": "Dashboard", "start_url": "/?app", "scope": "/", "display": "fullscreen",
@@ -1764,8 +1765,10 @@ def stats_payload(rng):
 
 # ---------- the seasonal editions of the office: always, never, or between two dates of the year ----------
 # Where two dates overlap, the first one listed here counts.
-SEASONS = {"halloween": {"mode": "auto", "from": "10-18", "to": "11-01"}, "winter": {"mode": "auto", "from": "12-01", "to": "01-06"}}
-SEASON_KEYS = {"halloween": "halloween", "winter": "season"}  # in config.json; "season" is from when there was only winter
+SEASONS = {name: {"mode": "auto", "from": first, "to": last} for name, first, last in (
+    ("newyear", "12-30", "01-01"), ("spring", "03-20", "04-30"),  # Easter Sunday is always between March 22 and April 25
+    ("summer", "07-01", "08-31"), ("halloween", "10-18", "11-01"), ("winter", "12-01", "01-06"))}
+SEASON_KEYS = {name: "season" if name == "winter" else name for name in SEASONS}  # in config.json; "season" is from when there was only winter
 
 
 def month_day(text, default):
