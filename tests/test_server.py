@@ -345,6 +345,33 @@ class HiddenProblems(unittest.TestCase):
             server.alert_seen = before
 
 
+class Season(unittest.TestCase):
+    """The office's winter edition: off, always on, or every year between two dates."""
+
+    def test_range_over_new_year(self):
+        v = {"mode": "auto", "from": "12-01", "to": "01-06"}
+        self.assertEqual([bool(server.season(v, d)) for d in ("11-30", "12-01", "12-31", "01-01", "01-06", "01-07", "07-01")],
+                         [False, True, True, True, True, False, False])
+
+    def test_range_within_a_year_and_a_single_day(self):
+        v = {"mode": "auto", "from": "11-15", "to": "12-26"}
+        self.assertEqual([bool(server.season(v, d)) for d in ("11-14", "11-15", "12-26", "12-27")], [False, True, True, False])
+        one = {"mode": "auto", "from": "12-24", "to": "12-24"}
+        self.assertEqual([bool(server.season(one, d)) for d in ("12-23", "12-24", "12-25")], [False, True, False])
+
+    def test_off_by_default_and_always(self):
+        self.assertEqual([server.season(v, "12-24") for v in (None, {}, {"mode": "off"}, {"mode": "sometimes"})], ["", "", "", ""])
+        self.assertEqual(server.season({"mode": "on"}, "07-01"), "winter")
+
+    def test_settings_are_checked_and_kept(self):
+        c = server.build_config(wizard(season={"mode": "auto", "from": "11-20", "to": "02-29"}))
+        self.assertEqual(c["season"], {"mode": "auto", "from": "11-20", "to": "02-29"})
+        c = server.build_config(wizard(season={"mode": "auto", "from": "13-40", "to": "<b>"}))
+        self.assertEqual(c["season"], {"mode": "auto", "from": "12-01", "to": "01-06"})  # not a date: the usual ones
+        self.assertEqual(server.build_config(wizard())["season"]["mode"], "off")
+        self.assertEqual(json.loads(server.payload())["season"], "")
+
+
 class CaddyHelper(unittest.TestCase):
     """scripts/msd-caddy.py (root) writes Caddy's site; it must match the app's view and let nothing odd through."""
 

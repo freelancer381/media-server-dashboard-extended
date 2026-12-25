@@ -23,6 +23,8 @@ All of them with the made-up data of `python3 server.py --demo`.
 | **Statistics: activity** | **Statistics: library** |
 | <img src="docs/screenshots/stats-activity.jpg" alt="Live feed events per day by kind, a weekday-by-hour heatmap, the busiest apps and how events arrive"> | <img src="docs/screenshots/stats-library.jpg" alt="Library in detail: qualities, resolutions, codecs, HDR, genres, decades, the biggest titles, added per month"> |
 
+<p align="center"><img src="docs/screenshots/office-winter.jpg" alt="The office in the winter edition: a snowy forest around it, a snowman, a Christmas tree and everyone in winter hats" width="100%"></p>
+
 <p align="center"><img src="docs/screenshots/phone-stats.jpg" alt="The statistics on a phone" width="32%"> <img src="docs/screenshots/phone-dashboard.jpg" alt="The dashboard on a phone" width="32%"></p>
 
 ## Features
@@ -30,6 +32,7 @@ All of them with the made-up data of `python3 server.py --demo`.
 - **Dashboard** (`/dashboard`, top right in the office): live graphs for CPU, memory, network and downloads, which services are up (hover one to see what's wrong), the SABnzbd queue, storage, recently added movies and shows, and what's coming up in the next 14 days.
 - **Office** (`/`, the start page; Settings → Account can open the dashboard after signing in instead): the apps sit at their desks while they're working and wander off to the break room when they're idle. Custom apps join as extra staff.
 - **Live feed** in the office: what the apps do shows up as a chat and as a speech bubble above the worker ("Radarr: imported Dune (2021) in Bluray-2160p"). It comes from the apps' webhooks and from what the dashboard notices itself, pushed live over Server-Sent Events.
+- **Winter edition** (Settings → Look): snow and a snowy forest around the office, a Christmas tree with ornaments and lights, light strings and winter hats for everyone. Off, always on, or every year between two dates you pick (December 1 to January 6 unless changed). Add `?winter` to the office's address to have a look.
 - **Panic:** if the Proxmox host can't be reached, the server in the office catches fire and the staff run around shouting until it answers again.
 - **Posters** open the title in Plex or Jellyfin (or Radarr/Sonarr); workers open their app.
 - **Team board (gamification):** XP, levels and badges for every worker, today's numbers, a leaderboard and the days without errors. Can be switched off.

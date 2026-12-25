@@ -185,7 +185,7 @@ DL_NAMES = {a["name"] for a in DOWNLOADERS}
 
 PAGES = {"/": "office.html", "/dashboard": "index.html", "/stats": "stats.html"}  # the office is the start; the dashboard on request
 # Served without a sign-in: browsers fetch a web app's manifest and icons without the login cookie.
-STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), "/icon-180.png": ("icons/icon-180.png", "image/png"),
+STATIC = {"/kiosk.js": ("kiosk.js", "text/javascript; charset=utf-8"), "/winter.js": ("winter.js", "text/javascript; charset=utf-8"), "/icon-180.png": ("icons/icon-180.png", "image/png"),
           "/icon-192.png": ("icons/icon-192.png", "image/png"), "/icon-512.png": ("icons/icon-512.png", "image/png"),
           "/icon-maskable-512.png": ("icons/icon-maskable-512.png", "image/png")}
 MANIFEST = {"name": "Media Server Dashboard", "short_name": "Dashboard", "start_url": "/?app", "scope": "/", "display": "fullscreen",
@@ -1715,6 +1715,34 @@ def stats_payload(rng):
     }
 
 
+# ---------- the winter edition of the office: always, never, or between two dates of the year ----------
+SEASON_DEFAULT = {"mode": "off", "from": "12-01", "to": "01-06"}
+
+
+def month_day(text, default):
+    """"12-01" if that is a day of the year (February 29 included), else the default."""
+    try:
+        return datetime.strptime(f"2024-{text}", "%Y-%m-%d").strftime("%m-%d")
+    except (TypeError, ValueError):
+        return default
+
+
+def season_settings(v):
+    v = v if isinstance(v, dict) else {}
+    return {"mode": v.get("mode") if v.get("mode") in ("off", "auto", "on") else "off",
+            "from": month_day(v.get("from"), SEASON_DEFAULT["from"]), "to": month_day(v.get("to"), SEASON_DEFAULT["to"])}
+
+
+def season(v, today=None):
+    """"winter" or "". Both dates count; a range may run over New Year (December 1 to January 6)."""
+    v = season_settings(v)
+    if v["mode"] != "auto":
+        return "winter" if v["mode"] == "on" else ""
+    day = today or datetime.now().strftime("%m-%d")
+    inside = v["from"] <= day <= v["to"] if v["from"] <= v["to"] else day >= v["from"] or day <= v["to"]
+    return "winter" if inside else ""
+
+
 def payload():
     upcoming = sorted(state["radarr"].get("upcoming", []) + state["sonarr"].get("upcoming", []), key=lambda u: u["when"])[:8]
     issues, hidden = visible_alerts()
@@ -1726,7 +1754,7 @@ def payload():
     return json.dumps({
         "title": TITLE, "now": int(time.time() * 1000), "alerts": issues, "hidden_alerts": hidden, "history": {k: list(v) for k, v in history.items()},
         "upcoming": upcoming, **body, "services": services, "sab": sab, "home": home_payload(),
-        "version": VERSION, "boot": BOOT, "update": update_brief(),
+        "version": VERSION, "boot": BOOT, "update": update_brief(), "season": season(CONFIG.get("season")),
     })
 
 
@@ -1988,7 +2016,7 @@ def public_config():
         "caddy": bool(c.get("caddy_site_file") or c.get("caddy_managed")), "lan": state["network"].get("lan", ""), "port": PORT, "docker": MODE == "docker",
         "proxmox": {"url": p.get("url", ""), "node": p.get("node", ""), "token_id": p.get("token_id", ""), "has_secret": bool(p.get("token_secret")),
                     "verify_tls": p.get("verify_tls", True), "ca_file": p.get("ca_file", "")},
-        "storages": STORAGES, "watch_guests": WATCH_GUESTS,
+        "storages": STORAGES, "watch_guests": WATCH_GUESTS, "season": season_settings(c.get("season")),
         "apps": {k: {"enabled": bool(a.get("url")) and a.get("enabled", True), "url": a.get("url", ""), "web_url": a.get("web_url", ""), "username": a.get("username", ""),
                      "has_key": bool(a.get("api_key")), "verify_tls": a.get("verify_tls", True)}
                  for k, a in ((k, (c.get("apps") or {}).get(k) or {}) for k in BUILTIN)},
@@ -2107,6 +2135,7 @@ def build_config(req):
     c["game"] = {"enabled": bool((req.get("game") or {}).get("enabled", True))}
     c["title"] = (req.get("title") or "").strip()[:80] or "Media Server Dashboard"
     c["landing"] = "dashboard" if req.get("landing") == "dashboard" else "office"  # what opens after signing in
+    c["season"] = season_settings(req["season"] if "season" in req else old.get("season"))
 
     user = (req.get("user") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9._@-]{2,64}", user):

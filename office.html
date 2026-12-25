@@ -536,7 +536,10 @@ function monstera(x, z, s = 1) {
     leaf.rotation.x = 0.5;
   }
 }
-bush(-11.3, -5.6); snake(-0.95, -8.5, 0.7); monstera(11.2, -8.2, 1.2); bush(11.2, 8.2, 1.1); snake(-0.2, 8.4, 1.1); monstera(11.3, 1.4, 0.9); bush(-11.3, 3.4, 0.8);
+const beforeCorner = scene.children.length;
+monstera(11.2, -8.2, 1.2);
+const cornerPlant = scene.children.slice(beforeCorner);  // makes room for the Christmas tree in winter
+bush(-11.3, -5.6); snake(-0.95, -8.5, 0.7); bush(11.2, 8.2, 1.1); snake(-0.2, 8.4, 1.1); monstera(11.3, 1.4, 0.9); bush(-11.3, 3.4, 0.8);
 
 // ---------- break room ----------
 const rug = canvasTexture(512, 320, (g, w, h) => {
@@ -1211,12 +1214,16 @@ function breakSpots(n) {
 const breakOf = (p) => p.brk || COFFEE[p.i % COFFEE.length];
 
 function hairdo(head, s) {
-  const hair = s.hair, hat = s.extra === 'beanie' || s.extra === 'cap';
+  const hair = s.hair, hat = winter || s.extra === 'beanie' || s.extra === 'cap';
   if (hat) {
     // only the hair below the hat shows: a band round the back and sides, and sideburns
     const under = ball(0.29, hair, 0, -0.02, -0.05, head);
     under.scale.set(1.02, 0.7, 1.03);
     for (const sx of [-1, 1]) rbox(0.05, 0.12, 0.08, 0.02, hair, sx * 0.262, -0.02, 0.06, head);
+    if (s.style === 'long') {
+      rbox(0.52, 0.5, 0.16, 0.08, hair, 0, -0.2, -0.18, head);
+      for (const sx of [-1, 1]) capsule(0.075, 0.38, hair, sx * 0.24, -0.18, 0.02, head);
+    }
     return;
   }
   const cap = ball(0.29, hair, 0, 0.07, -0.04, head);
@@ -1279,6 +1286,7 @@ function accessory(p) {
     for (const sx of [-0.065, 0.065]) { const w = add(cached('bow', () => new THREE.ConeGeometry(0.065, 0.11, 4)), '#e8473c', sx, 1.13, 0.17, p.body); w.rotation.z = sx > 0 ? Math.PI / 2 : -Math.PI / 2; }
     ball(0.028, '#c0302a', 0, 1.13, 0.185, p.body);
   }
+  if (winter) { winter.hat(p); return; }  // everyone wears a winter hat instead of their own
   if (s.extra === 'beanie') {
     // knitted beanie pulled down over the hair: a dome, a folded ribbed brim and a pom-pom
     const dome = ball(0.315, '#f2c94c', 0, 0.1, -0.03, head); dome.scale.set(1, 0.92, 1.02);
@@ -1771,7 +1779,24 @@ function updateBanner(d) {
     }
   }
 }
+// The winter edition (Settings → Look, or ?winter to preview it): its scenery is only loaded when it is on.
+let winter = null, look = null, latest = null;
+const lookOf = (d) => new URLSearchParams(location.search).has('winter') || d.season === 'winter' ? 'winter' : 'plain';
+function chooseLook(d) {
+  if (look) {
+    if (lookOf(d) !== look) location.reload();  // the season began or ended while the page was open
+    return !latest;
+  }
+  look = lookOf(d);
+  if (look === 'plain') return true;
+  latest = d;
+  import('/winter.js').then((m) => { winter = m.start({ THREE, scene, camera, controls, host, sky, cornerPlant, add, mat, cached, rbox, cyl, ball, torus, group, REDUCED }); })
+    .catch((e) => console.error('winter edition:', e))  // then the office as it always is
+    .finally(() => { const now = latest; latest = null; render(now); });
+  return false;
+}
 function render(d) {
+  if (!chooseLook(d)) { latest = d; return; }
   updateBanner(d);
   setPanic(!!(d.proxmox && d.proxmox.ok === false));
   d.services.forEach((svc, i) => {
@@ -2190,6 +2215,7 @@ function frame() {
   rally(t);
   animateDataCenter(dt);
   animateFire(t, dt);
+  if (winter) winter.tick(t, dt);
   const now = new Date();
   const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   if (hhmm !== clockFace.shown) { clockFace.shown = hhmm; clockFace.redraw(hhmm); }

@@ -183,6 +183,22 @@ nav button.dirty::after { content: ' •'; color: #9cc4ff; }
     </div>
   </section>
 
+  <section class="glass" data-step="Look" id="s-look">
+    <h2>Winter edition</h2>
+    <p>The office in winter: snow and a snowy forest around it, a Christmas tree with ornaments and lights, and winter hats for everyone. <a href="/?winter" target="_blank" rel="noopener" style="color:var(--s1)">Preview it ↗</a></p>
+    <div class="radio">
+      <label class="check"><input type="radio" name="season" value="off"> Off</label>
+      <label class="check"><input type="radio" name="season" value="auto"> Automatically, every year</label>
+      <label class="check"><input type="radio" name="season" value="on"> Always on</label></div>
+    <div id="seasonBox" class="body" hidden>
+      <div class="row auto-row">
+        <label class="inline">from <select id="sfDay" aria-label="First day"></select><select id="sfMonth" aria-label="First month"></select></label>
+        <label class="inline">to <select id="stDay" aria-label="Last day"></select><select id="stMonth" aria-label="Last month"></select></label>
+      </div>
+      <p class="hint">Both days included; the range may run over New Year. The server's date counts, and open pages change by themselves.</p>
+    </div>
+  </section>
+
   <section class="glass" data-step="Start page" id="s-home">
     <h2>Start page</h2>
     <p>Your own overview with links to your services, beside the 3D office. Every tile shows whether the service is reachable; with a linked Proxmox guest also CPU, memory and traffic. The host's numbers are on top.</p>
@@ -649,6 +665,26 @@ const saveUpdSettings = () => api('/api/update/settings', { auto: $('updAuto').c
 $('updAuto').addEventListener('change', saveUpdSettings);
 $('updHour').addEventListener('change', saveUpdSettings);
 
+// ---------- winter edition ----------
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const two = (n) => String(n).padStart(2, '0');
+for (const id of ['sf', 'st']) {
+  $(id + 'Month').innerHTML = MONTHS.map((m, i) => `<option value="${two(i + 1)}">${m}</option>`).join('');
+  // as many days as the month has (February 29 counts)
+  $(id + 'Month').addEventListener('change', () => setMonthDay(id, monthDay(id)));
+}
+function setMonthDay(id, md) {
+  const [m, d] = (md || '01-01').split('-'), days = new Date(2024, +m, 0).getDate();
+  $(id + 'Month').value = m;
+  $(id + 'Day').innerHTML = Array.from({ length: days }, (_, i) => `<option value="${two(i + 1)}">${i + 1}</option>`).join('');
+  $(id + 'Day').value = two(Math.min(+d || 1, days));
+}
+const monthDay = (id) => $(id + 'Month').value + '-' + ($(id + 'Day').value || '01');
+const mdText = (md) => `${+md.slice(3)} ${MONTHS[+md.slice(0, 2) - 1]}`;
+const seasonMode = () => (document.querySelector('input[name=season]:checked') || {}).value || 'off';
+const syncSeason = () => { $('seasonBox').hidden = seasonMode() !== 'auto'; };
+document.querySelectorAll('input[name=season]').forEach((r) => r.addEventListener('change', syncSeason));
+
 // ---------- load and save ----------
 function load(c) {
   cfg = c;
@@ -657,6 +693,9 @@ function load(c) {
   $('s-token').dataset.skip = '1';
   if (!c.setup_done) $('s-token').removeAttribute('data-skip');
   $('title').value = c.title;
+  const sea = c.season || { mode: 'off', from: '12-01', to: '01-06' };
+  document.querySelector(`input[name=season][value=${['auto', 'on'].includes(sea.mode) ? sea.mode : 'off'}]`).checked = true;
+  setMonthDay('sf', sea.from); setMonthDay('st', sea.to); syncSeason();
   document.querySelector(`input[name=landing][value=${c.landing === 'dashboard' ? 'dashboard' : 'office'}]`).checked = true;
   $('user').value = c.user;
   $('sessionsRow').hidden = !c.setup_done;
@@ -716,7 +755,8 @@ function collect() {
   });
   const pveOn = $('pveOn').checked;
   return {
-    title: $('title').value.trim(), landing: (document.querySelector('input[name=landing]:checked') || {}).value || 'office', user: $('user').value.trim(), password: $('pw').value, current_password: $('curPw').value,
+    title: $('title').value.trim(), landing: (document.querySelector('input[name=landing]:checked') || {}).value || 'office',
+    season: { mode: seasonMode(), from: monthDay('sf'), to: monthDay('st') }, user: $('user').value.trim(), password: $('pw').value, current_password: $('curPw').value,
     domain: addrMode() === 'ip' ? '' : $('domain').value.trim(), behind_proxy: addrMode() === 'proxy', tls: document.querySelector('input[name=tls]:checked').value, ip_access: $('ipAccess').checked,
     proxmox: pveOn ? pveInput() : {},
     // Without a successful connection test the lists aren't shown; keep what was saved instead of clearing it.
@@ -740,6 +780,7 @@ function renderSummary() {
     ['Apps', on.join(', ') || 'none'],
     ['Live feed', `gamification ${d.game.enabled ? 'on' : 'off'}${d.new_webhook_token ? ' · new webhook address' : ''}`],
     ['After signing in', d.landing === 'dashboard' ? 'the dashboard' : 'the office'],
+    ['Winter edition', d.season.mode === 'auto' ? `every year from ${mdText(d.season.from)} to ${mdText(d.season.to)}` : d.season.mode === 'on' ? 'always on' : 'off'],
     ['Start page', d.home.enabled ? `${d.home.side === 'left' ? 'left' : 'right'} of the office · ${d.home.layout === 'table' ? 'table' : 'tiles'} · ${d.home.tiles.length} tile(s)` : 'off'],
   ];
   $('summary').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
@@ -754,7 +795,7 @@ function snapshot() { const d = collect(); delete d.current_password; return Obj
 function changedTabs() {
   if (!saved) return new Set();
   const now = snapshot();
-  return new Set(Object.keys(now).filter((k) => now[k] !== saved[k]).map((k) => FIELD_TABS[k]).filter(Boolean));
+  return new Set(Object.keys(now).filter((k) => now[k] !== saved[k]).map((k) => k === 'season' ? 's-look' : FIELD_TABS[k]).filter(Boolean));
 }
 function markDirty() {
   if (!cfg || !cfg.setup_done || !saved) return;
