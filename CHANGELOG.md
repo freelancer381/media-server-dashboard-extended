@@ -5,6 +5,9 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Fixed:
+- The plain office was visible for a moment before the seasonal edition appeared. The room now shows once the edition is in place, and the edition loads sooner.
+
 ## 1.2.0 - 2026-12-25
 
 Added:

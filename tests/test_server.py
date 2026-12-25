@@ -394,6 +394,15 @@ class Season(unittest.TestCase):
         self.assertEqual([server.snow({}, d) for d in ("07-01", "10-01", "11-14", "12-25", "12-31", "01-06", "01-07")], [0, 0, 0, 1, 1, 1, 0])
         self.assertTrue(0 < server.snow({}, "11-25") < server.snow({}, "12-05") < 1)
 
+    def test_the_page_knows_its_season(self):
+        with open(os.path.join(server.HERE, "office.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn("season: '{{SEASON}}', snow: '{{SNOW}}'", page)
+        sent, h = [], object.__new__(server.Handler)
+        h.reply = lambda code, body, *a, **k: sent.append(body.decode())
+        h.page("office.html")
+        self.assertIn(f"season: '{server.season(server.CONFIG)}', snow: '{server.snow(server.CONFIG)}'", sent[0])
+
     def test_snow_follows_the_settings(self):
         off, always = {"mode": "off", "chosen": True}, {"mode": "on"}
         self.assertEqual(server.snow({"season": off}, "11-28"), 0)  # no winter to come

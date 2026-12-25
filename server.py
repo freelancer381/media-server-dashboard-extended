@@ -2567,6 +2567,8 @@ class Handler(BaseHTTPRequestHandler):
     def page(self, name):
         with open(os.path.join(HERE, name), "rb") as f:
             body = f.read().replace(b"{{TITLE}}", html.escape(TITLE).encode()).replace(b"{{VERSION}}", html.escape(VERSION).encode()).replace(b"{{BOOT}}", BOOT.encode())
+            now, lies = ("", 0) if DEMO else (season(CONFIG), snow(CONFIG))  # as in /api/data; the demo has previews only
+            body = body.replace(b"{{SEASON}}", now.encode()).replace(b"{{SNOW}}", str(lies).encode())
             self.reply(200, body, "text/html; charset=utf-8", csp=True)
 
     def json(self, code, obj):

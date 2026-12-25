@@ -143,7 +143,8 @@ table.home .icon { width: 22px; height: 22px; font-size: 14px; border-radius: 6p
 @keyframes glowUp { 50% { box-shadow: 0 0 0 4px rgba(106, 168, 255, .18), 0 0 18px rgba(106, 168, 255, .35); } }
 #toasts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; pointer-events: none; }
 .toast { padding: 10px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(246, 197, 68, .95), rgba(255, 159, 67, .95)); color: #2a1a00; font-weight: 700; font-size: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); animation: pop .3s ease-out; }
-#scene canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+#scene canvas { display: block; width: 100%; height: 100%; cursor: grab; transition: opacity .35s; }
+#scene.loading canvas, #scene.loading #labels { opacity: 0; }
 #scene canvas:active { cursor: grabbing; }
 #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
@@ -187,12 +188,19 @@ body.kiosk .hide-kiosk { display: none !important; }
 body.idle, body.idle * { cursor: none !important; }
 </style>
 <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+<script>
+// The seasonal edition is known from the start and loads next to everything else, so the room first shows with it.
+const EDITIONS = ['winter', 'newyear', 'spring', 'summer', 'autumn', 'halloween'], PAGE_LOOK = { season: '{{SEASON}}', snow: '{{SNOW}}' };
+const lookOf = (d) => { const q = new URLSearchParams(location.search); return EDITIONS.find((e) => q.has(e)) || (EDITIONS.includes(d.season) ? d.season : 'plain'); };
+const look = lookOf(PAGE_LOOK), lookModule = look === 'plain' ? null : import(`/${look}.js`);
+if (lookModule) lookModule.catch(() => {});  // reported where it is used
+</script>
 </head>
 <body>
 <div id="page">
   <header><h1>The Office</h1><span id="summary"></span><span class="conn" id="conn" role="status" hidden></span><a id="updateLink" class="glass update-link" href="/setup#updates" hidden></a><nav class="links" aria-label="Pages"><a class="glass hide-kiosk" href="/setup" title="Settings">⚙ Settings</a><a class="glass hide-kiosk" href="/logout">Sign out</a><a class="glass" href="/stats">📊 Stats</a><button class="glass fs-btn" id="fs" type="button" title="Full screen (F)">⛶ Full screen</button><a class="glass" href="/dashboard">Dashboard →</a></nav></header>
   <div id="stage">
-    <div id="scene"><div id="labels"></div><div class="hint">Drag to turn the room · scroll or pinch to zoom · right-drag or two fingers to move <button id="resetView" class="reset-view" hidden>⟲ Reset view</button></div>
+    <div id="scene" class="loading"><div id="labels"></div><div class="hint">Drag to turn the room · scroll or pinch to zoom · right-drag or two fingers to move <button id="resetView" class="reset-view" hidden>⟲ Reset view</button></div>
       <section id="feed" class="glass" aria-label="Live feed">
         <header role="tablist"><button role="tab" aria-selected="true" data-tab="chat">💬 Live</button><button role="tab" aria-selected="false" data-tab="team" id="teamTab">🏆 Team</button>
           <button class="clear" id="feedClear" title="Dismiss all messages">Clear</button><span class="live" id="liveDot" title="Live connection"><i></i><span>live</span></span><button class="fold" id="feedFold" aria-label="Show the whole feed">▾</button></header>
@@ -1784,27 +1792,24 @@ function updateBanner(d) {
 }
 // The seasonal editions (Settings → Look, or ?winter, ?newyear, ?spring, ?summer, ?autumn, ?halloween to preview them,
 // with &time=21:30 for another time of day and &snow=0.5 for another amount of snow): their scenery is only loaded when one is on.
-const EDITIONS = ['winter', 'newyear', 'spring', 'summer', 'autumn', 'halloween'];
-let edition = null, look = null, depth = null, latest = null;
-const lookOf = (d) => { const q = new URLSearchParams(location.search); return EDITIONS.find((e) => q.has(e)) || (EDITIONS.includes(d.season) ? d.season : 'plain'); };
+let edition = null, ready = false, latest = null;
 // how much snow lies there, 0 to 1: it gathers over weeks. A preview shows the season at its height.
 const snowOf = (d) => { const q = new URLSearchParams(location.search), s = parseFloat(q.get('snow')); return s >= 0 ? Math.min(1, s) : lookOf(d) === d.season ? +d.snow || 0 : ['winter', 'newyear'].includes(lookOf(d)) ? 1 : 0; };
-function chooseLook(d) {
-  if (look) {
-    if (lookOf(d) !== look || (look !== 'plain' && snowOf(d) !== depth)) location.reload();  // the season began or ended while the page was open, or there is more snow today
-    return !latest;
-  }
-  look = lookOf(d); depth = snowOf(d);
-  if (look === 'plain') return true;
-  latest = d;
-  import(`/${look}.js`).then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, box, cyl, ball, capsule, torus, group, canvasTexture, outline, toonSteps, REDUCED,
-    depth, preview: look !== d.season, lights: { hemi, sun, lamp: lampGlow, window: skyMat } }); })
+const depth = snowOf(PAGE_LOOK);
+// Called once at the start: puts the edition in place, then lets the room appear.
+function startLook() {
+  const show = () => { if (ready) return; ready = true; if (latest) render(latest); latest = null; frame(); requestAnimationFrame(() => $('scene').classList.remove('loading')); };
+  if (!lookModule) return show();
+  setTimeout(show, 8000);  // a very slow connection: the office as it always is, until the edition is there
+  lookModule.then((m) => { edition = m.start({ THREE, scene, camera, controls, sky, cornerPlant, add, mat, cached, rbox, box, cyl, ball, capsule, torus, group, canvasTexture, outline, toonSteps, REDUCED,
+    depth, preview: look !== PAGE_LOOK.season, lights: { hemi, sun, lamp: lampGlow, window: skyMat } }); })
     .catch((e) => console.error(look, 'edition:', e))  // then the office as it always is
-    .finally(() => { const now = latest; latest = null; render(now); });
-  return false;
+    .finally(show);
 }
 function render(d) {
-  if (!chooseLook(d)) { latest = d; return; }
+  // the season began or ended while the page was open, or there is more snow today (once: never a loop)
+  if ((lookOf(d) !== look || (look !== 'plain' && snowOf(d) !== depth)) && reloadOnce(`look-${lookOf(d)}-${snowOf(d)}`)) location.reload();
+  if (!ready) { latest = d; return; }
   updateBanner(d);
   setPanic(!!(d.proxmox && d.proxmox.ok === false));
   d.services.forEach((svc, i) => {
@@ -2234,7 +2239,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 resize();
-frame();
+startLook();
 document.addEventListener('visibilitychange', tick);
 tick();
 startStream();
