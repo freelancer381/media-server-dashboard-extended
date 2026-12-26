@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -244,6 +245,48 @@ class Posters(unittest.TestCase):
         self.assertEqual(st["log"], ["21:00 Done"])
         self.assertEqual(st["last"]["error"], "invalid signature: x")
 
+
+class NewTitles(unittest.TestCase):
+    """The posters in the office: every show once."""
+
+    ART = [{"coverType": "poster", "remoteUrl": "https://artworks.thetvdb.com/p.jpg"}]
+
+    def episode(self, i, show, date, number=None):
+        return {"id": i, "seriesId": show, "episodeId": number or i, "date": date, "episode": {"seasonNumber": 1, "episodeNumber": number or i, "title": f"Part {number or i}"}}
+
+    def read(self, kind, answers):
+        asked = []
+
+        def get(a, path):
+            asked.append(path)
+            return next((v(path) if callable(v) else v for k, v in answers.items() if path.startswith(k)), {})
+
+        app = {"name": kind.title(), "kind": kind}
+        with mock.patch.dict(server.BY_KIND, {kind: app}), mock.patch.object(server, "app_get", get), mock.patch.dict(server.arr_slow, clear=True), \
+                mock.patch.dict(server.arr_seen, clear=True), mock.patch.dict(server.state):
+            server.read_arr(kind)
+            return server.state[kind], asked
+
+    def test_a_whole_season_takes_one_poster(self):
+        season = [self.episode(i, 1, f"2026-12-26T10:{i:02d}:00Z") for i in range(20, 10, -1)]
+        older = [self.episode(30, 1, "2026-12-01T10:00:00Z"), self.episode(1, 2, "2026-12-20T10:00:00Z"), self.episode(2, 3, "2026-12-19T10:00:00Z")]
+        series = [{"id": i, "title": f"Show {i}", "titleSlug": f"show-{i}", "images": self.ART} for i in (1, 2, 3)]
+        got, asked = self.read("sonarr", {"system": {}, "health": [], "rootfolder": [], "wanted": {}, "calendar": [], "series": series,
+                                          "history": lambda p: {"records": season + older if "pageSize=100" in p else season[:8]}})
+        self.assertEqual([(s["title"], s["sub"]) for s in got["newest"]], [("Show 1", "S01E20 Part 20 and 9 more"), ("Show 2", "S01E01 Part 1"), ("Show 3", "S01E02 Part 2")])
+        self.assertTrue(all(s["poster"] and "Show" in s["open"] for s in got["newest"]))
+        self.assertEqual(len(got["recent"]), 8)  # the feed and the dashboard keep every episode
+        self.assertEqual(sum("pageSize=100" in p for p in asked), 1)
+
+    def test_enough_shows_ask_only_once(self):
+        records = [self.episode(i, i, f"2026-12-26T1{i}:00:00Z") for i in (4, 3, 2, 1)]
+        got, asked = self.read("sonarr", {"system": {}, "health": [], "rootfolder": [], "wanted": {}, "calendar": [], "series": [], "history": {"records": records}})
+        self.assertEqual(len(got["newest"]), 4)
+        self.assertFalse([p for p in asked if "pageSize=100" in p])
+
+    def test_the_same_episode_twice_counts_once(self):
+        got = server.newest_shows([self.episode(1, 1, "2026-12-26T10:00:00Z", 5), self.episode(2, 1, "2026-12-26T09:00:00Z", 5), {"seriesId": 2, "sourceTitle": "Gone"}], [])
+        self.assertEqual([(s["title"], s["sub"]) for s in got], [(None, "S01E05 Part 5"), ("Gone", "")])
 
 class LocalHost(unittest.TestCase):
     """Without Proxmox (Docker, Synology) the host's numbers come from /proc."""

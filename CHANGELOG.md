@@ -5,6 +5,9 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Fixed:
+- Office: a show takes one of the four posters with new titles. When a whole season came in, all four were the same.
+
 ## 1.2.1 - 2026-12-25
 
 Fixed:
