@@ -131,6 +131,58 @@ export function start(o, other = {}) {
     tree.add(glow);
   }
 
+  // ---------- a little nutcracker on top of the fridge: now and then he cracks a nut ----------
+  {
+    const nut = group(0.02, 2.1, -8.42, scene, 0.4), gold = new THREE.MeshStandardMaterial({ color: '#f0c24b', roughness: 0.3, metalness: 0.35 });
+    nut.scale.setScalar(0.36);
+    const red = '#c8303a', black = '#23262f', white = '#f6f3ec', skin = '#f3cfae', blue = '#2f5f9e';
+    rbox(0.92, 0.16, 0.7, 0.04, '#2f6b48', 0, 0.08, 0, nut); rbox(0.94, 0.035, 0.72, 0.015, gold, 0, 0.14, 0, nut);
+    for (const side of [-1, 1]) {
+      rbox(0.2, 0.13, 0.34, 0.05, black, side * 0.14, 0.22, 0.05, nut); cyl(0.1, 0.095, 0.3, black, side * 0.14, 0.36, 0, nut);
+      cyl(0.108, 0.108, 0.035, gold, side * 0.14, 0.51, 0, nut); cyl(0.105, 0.1, 0.24, white, side * 0.14, 0.63, 0, nut);
+    }
+    // the coat: skirt, belt, chest with braid and buttons
+    cyl(0.27, 0.33, 0.2, red, 0, 0.82, 0, nut); cyl(0.332, 0.334, 0.03, gold, 0, 0.735, 0, nut);
+    cyl(0.272, 0.272, 0.075, black, 0, 0.945, 0, nut); rbox(0.13, 0.1, 0.03, 0.01, gold, 0, 0.945, 0.27, nut);
+    cyl(0.29, 0.26, 0.4, red, 0, 1.17, 0, nut);
+    for (const y of [1.06, 1.17, 1.28]) { for (const side of [-1, 1]) { ball(0.026, gold, side * 0.085, y, 0.275, nut); } rbox(0.17, 0.02, 0.02, 0.008, gold, 0, y, 0.275, nut); }
+    // arms: the left one straight down, the right one holds a candy cane as tall as he is
+    for (const side of [-1, 1]) {
+      const arm = group(side * 0.335, 1.33, 0, nut); arm.rotation.z = side * 0.1; if (side < 0) arm.rotation.x = -0.3;
+      cyl(0.085, 0.075, 0.44, red, 0, -0.2, 0, arm); cyl(0.082, 0.082, 0.06, gold, 0, -0.4, 0, arm); ball(0.078, white, 0, -0.48, 0, arm);
+      const pad = cyl(0.125, 0.14, 0.05, gold, side * 0.01, 0.05, 0, arm); pad.rotation.z = -side * 0.12;
+    }
+    const cane = group(-0.42, 0.16, 0.16, nut), stripe = 0.115;
+    for (let i = 0; i < 14; i++) cyl(0.036, 0.036, stripe, i % 2 ? red : white, 0, stripe * (i + 0.5), 0, cane, 14);
+    for (let i = 0; i < 6; i++) { const bit = torus(0.13, 0.036, Math.PI / 6 + 0.02, i % 2 ? red : white, 0.13, stripe * 14, 0, cane); bit.rotation.z = i * Math.PI / 6; }
+    ball(0.036, white, 0.26, stripe * 14, 0, cane);
+    // the head: white hair and beard, a big moustache, and the jaw that does the work
+    cyl(0.2, 0.2, 0.06, gold, 0, 1.4, 0, nut);
+    rbox(0.42, 0.44, 0.38, 0.09, skin, 0, 1.63, 0, nut);
+    rbox(0.5, 0.36, 0.25, 0.1, white, 0, 1.62, -0.11, nut);
+    for (const side of [-1, 1]) {
+      ball(0.034, black, side * 0.095, 1.72, 0.185, nut); rbox(0.1, 0.026, 0.03, 0.01, '#e4ded2', side * 0.095, 1.785, 0.19, nut).rotation.z = side * 0.18;
+      ball(0.045, '#ee9f93', side * 0.145, 1.635, 0.165, nut).scale.z = 0.5;
+      const curl = rbox(0.16, 0.05, 0.05, 0.022, white, side * 0.075, 1.585, 0.205, nut); curl.rotation.z = side * 0.25;
+    }
+    ball(0.042, '#e8b391', 0, 1.655, 0.205, nut);
+    rbox(0.2, 0.09, 0.02, 0.008, '#4a2230', 0, 1.525, 0.186, nut);  // the mouth, behind the jaw
+    const jaw = group(0, 1.5, 0, nut);
+    rbox(0.2, 0.07, 0.07, 0.015, white, 0, 0, 0.19, jaw); for (const x of [-0.05, 0, 0.05]) rbox(0.006, 0.06, 0.01, 0.002, '#b9b2a4', x, 0.005, 0.224, jaw);
+    rbox(0.26, 0.2, 0.09, 0.04, white, 0, -0.11, 0.2, jaw);
+    const lever = group(0, 1.55, -0.24, nut); rbox(0.1, 0.5, 0.05, 0.02, '#8a5a3a', 0, -0.22, -0.03, lever); lever.rotation.x = 0.12;
+    // the hat: tall, with a gold plate, a peak and a plume
+    cyl(0.255, 0.235, 0.4, black, 0, 2.03, 0, nut); cyl(0.24, 0.24, 0.045, gold, 0, 1.855, 0, nut); cyl(0.26, 0.26, 0.035, gold, 0, 2.225, 0, nut);
+    rbox(0.32, 0.03, 0.16, 0.014, black, 0, 1.85, 0.24, nut).rotation.x = 0.18;
+    rbox(0.15, 0.17, 0.03, 0.02, gold, 0, 2.05, 0.245, nut); ball(0.035, blue, 0, 2.05, 0.262, nut);
+    cyl(0.035, 0.03, 0.08, gold, 0, 2.28, 0.17, nut); ball(0.075, red, 0, 2.38, 0.17, nut).scale.y = 1.6;
+    nut.traverse((m) => { m.raycast = () => {}; });
+    if (!REDUCED) ticks.push((t) => {
+      const u = t % 14, open = u < 0.5 ? u / 0.5 : u < 1.3 ? 1 : u < 1.4 ? (1.4 - u) * 10 : u < 1.7 ? (u - 1.4) / 0.6 : u < 1.8 ? (1.8 - u) * 5 : 0;  // open wide, crack, and once more
+      jaw.position.y = 1.5 - open * 0.075; lever.rotation.x = 0.12 + open * 0.3;
+    });
+  }
+
   // ---------- winter hats ----------
   const WOOL = [['#c8353f', '#f4f1ea'], ['#2f6fb8', '#f4f1ea'], ['#2f8a5a', '#f0c24b'], ['#e0a02e', '#7a3b1e'], ['#7a4fb5', '#e9ddf7'], ['#e06a8b', '#f4f1ea']];
   function bobbleHat(head, [wool, trim]) {
