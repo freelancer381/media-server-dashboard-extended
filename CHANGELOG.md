@@ -5,6 +5,10 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Added:
+- Winter and New Year: a little nutcracker with a candy cane stands on top of the fridge. Now and then he cracks a nut.
+- New Year: the balloons by the kitchen stand beside the counter, no longer halfway in the fridge.
+
 ## 1.2.1 - 2026-12-25
 
 Fixed:

@@ -104,7 +104,7 @@ export function start(o) {
 
   // ---------- balloons and confetti ----------
   const BALLOONS = ['#ffcf4a', '#ff6fa3', '#5fb8ff', '#b98cff', '#f4f4fa'];
-  const bunches = [[-11.2, -7.9, 0], [0.5, -8.2, 2], [11.3, 6.6, 1]].map(([x, z, k]) => {
+  const bunches = [[-11.2, -7.9, 0], [4.2, -8.2, 2], [11.3, 6.6, 1]].map(([x, z, k]) => {
     const g = group(x, 0, z); rbox(0.22, 0.16, 0.22, 0.04, '#d8343f', 0, 0.08, 0, g);
     const float = group(0, 0, 0, g);
     [[0, 2.65, 0], [-0.3, 2.3, 0.12], [0.3, 2.25, 0.1], [0.05, 1.95, 0.26]].forEach(([bx, by, bz], i) => {
