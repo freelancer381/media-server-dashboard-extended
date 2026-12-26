@@ -883,6 +883,14 @@ def jf_when(text):
         return None
 
 
+def last_watched(watched):
+    """When each person last finished something, from the media server's history: {name: ms}."""
+    last = {}
+    for w in watched:
+        last[w["who"]] = max(last.get(w["who"], 0), w["when"])
+    return last
+
+
 def read_jellyfin():
     a = BY_KIND.get("jellyfin")
     if not a:
@@ -892,6 +900,7 @@ def read_jellyfin():
         if time.time() - jf_slow["at"] > 60:  # the slow part once a minute
             info = jf_get(a, "/System/Info")
             users = [u for u in jf_get(a, "/Users") if not (u.get("Policy") or {}).get("IsDisabled")]
+            users.sort(key=lambda u: u.get("LastActivityDate") or "", reverse=True)  # with many users, ask about the recently active ones
             counts = jf_get(a, "/Items/Counts")
             watched = []
             for u in users[:12]:
@@ -905,8 +914,9 @@ def read_jellyfin():
                     when = jf_when(ud.get("LastPlayedDate"))
                     if when:
                         watched.append({"who": u.get("Name"), "title": jf_title(it), "pct": round(ud.get("PlayedPercentage") or 100), "when": when})
+            shown = [u.get("Name") for u in users if not (u.get("Policy") or {}).get("IsHidden")] or [u.get("Name") for u in users]
             jf_slow.update(at=time.time(), info=info, counts=counts, watched=sorted(watched, key=lambda w: -w["when"])[:8],
-                           profiles=[u.get("Name") for u in users if not (u.get("Policy") or {}).get("IsHidden")][:8] or [u.get("Name") for u in users][:8])
+                           profiles=shown, last=last_watched(watched))
     except FAIL:
         jf_slow["at"] = 0
         return media_down(a, "jellyfin")
@@ -922,7 +932,7 @@ def read_jellyfin():
                         "transcoding": transcoding, "device": ses.get("DeviceName") or "", "client": ses.get("Client") or "", "service": a["name"],
                         "key": f"{ses.get('Id')}|{it.get('Id')}"})
     info, counts = jf_slow.get("info") or {}, jf_slow.get("counts") or {}
-    media_up(a, "jellyfin", jf_seen, streams, profiles=jf_slow.get("profiles") or [], watched=jf_slow.get("watched") or [],
+    media_up(a, "jellyfin", jf_seen, streams, profiles=jf_slow.get("profiles") or [], watched=jf_slow.get("watched") or [], last=jf_slow.get("last") or {},
              info={"version": info.get("Version"), "server": info.get("ServerName"),
                    "library": {"movies": counts.get("MovieCount", 0), "series": counts.get("SeriesCount", 0), "episodes": counts.get("EpisodeCount", 0),
                                "songs": counts.get("SongCount", 0), "albums": counts.get("AlbumCount", 0), "books": counts.get("BookCount", 0)}})
@@ -950,7 +960,47 @@ def media_down(a, key):
         state["cinema"] = {**state["cinema"], "enabled": True, "ok": False, "server": a["name"], "streams": []}
 
 
-def media_up(a, key, seen, streams, profiles, watched, info):
+# When the dashboard last saw each person watching, per media server: {server name: {person: ms}}. A media server's
+# history only has what was watched to the end; this also counts whoever stopped halfway. Kept across restarts.
+WATCHERS_FILE = os.path.join(DATA, "watchers.json")
+watchers_saved = {"at": 0.0, "dirty": False}
+
+
+def _load_watchers():
+    try:
+        with open(WATCHERS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return {str(k): {str(n): int(t) for n, t in v.items()} for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+watchers = _load_watchers()
+
+
+def seen_watching(server, streams):
+    """Note who is watching now; written down at most once a minute. Returns the server's {person: ms}."""
+    mine, now = watchers.setdefault(server, {}), int(time.time() * 1000)
+    for st in streams:
+        if st["who"]:
+            mine[st["who"]] = now
+            watchers_saved["dirty"] = True
+    if watchers_saved["dirty"] and time.time() - watchers_saved["at"] > 60:
+        try:
+            write_private(WATCHERS_FILE, json.dumps(watchers))
+            watchers_saved.update(at=time.time(), dirty=False)
+        except OSError as e:
+            print(f"watchers: {e}", flush=True)
+    return mine
+
+
+def board_order(profiles, last, streams):
+    """The WATCHING board has room for eight: whoever is watching now first, then whoever watched last."""
+    ordered = sorted(profiles, key=lambda n: -last.get(n, 0))  # stable: those never seen keep their order at the end
+    return list(dict.fromkeys([s["who"] for s in streams if s["who"] in profiles] + ordered))[:8]
+
+
+def media_up(a, key, seen, streams, profiles, watched, info, last=None):
     """One media server's new state. `streams` carry a "key" (session|item) so a new one is noticed for the feed."""
     # The feed: someone starts watching (a webhook says it at once and in full, then this stays quiet).
     keys = {s["key"]: s for s in streams}
@@ -963,6 +1013,10 @@ def media_up(a, key, seen, streams, profiles, watched, info):
     streams = [{k: v for k, v in s.items() if k != "key"} for s in streams]
     now_playing[a["name"]] = streams
     state[key] = {"ok": True, "app": a["name"], **info}
+    last = dict(last or {})
+    for n, t in seen_watching(a["name"], streams).items():
+        last[n] = max(last.get(n, 0), t)
+    profiles = board_order(profiles, last, streams)
     if cinema_key() == key:
         state["cinema"] = {"enabled": True, "ok": True, "server": a["name"], "profiles": profiles, "streams": streams,
                            "watched": watched, "missing_drives": [], "transcoding": sum(1 for s in streams if s["transcoding"])}
@@ -1027,14 +1081,15 @@ def read_plex():
             accounts = [u for u in px_get(a, "/accounts").get("Account") or [] if u.get("name") and int(u.get("id") or 0) > 0]
             names = {int(u["id"]): u["name"] for u in accounts}
             watched = []
-            hist = px_get(a, "/status/sessions/history/all?sort=viewedAt:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=40").get("Metadata") or []
+            # far enough back to find who watched last among many accounts
+            hist = px_get(a, "/status/sessions/history/all?sort=viewedAt:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=300").get("Metadata") or []
             for h in hist:
                 if h.get("type") not in ("movie", "episode") or not h.get("viewedAt"):
                     continue
                 item = {"who": names.get(int(h.get("accountID") or 0), ""), "title": px_title(h), "pct": 100, "when": int(h["viewedAt"]) * 1000}
                 if not any(w["who"] == item["who"] and w["title"] == item["title"] for w in watched):  # a rewatch counts once
                     watched.append(item)
-            px_slow.update(at=time.time(), root=root, library=px_library(a), watched=watched[:8], profiles=[u["name"] for u in accounts][:8])
+            px_slow.update(at=time.time(), root=root, library=px_library(a), watched=watched[:8], profiles=[u["name"] for u in accounts], last=last_watched(watched))
     except FAIL:
         px_slow["at"] = 0
         return media_down(a, "plex")
@@ -1047,7 +1102,7 @@ def read_plex():
                         "device": player.get("title") or "", "client": player.get("product") or "", "service": a["name"],
                         "key": f"{(m.get('Session') or {}).get('id') or m.get('sessionKey')}|{m.get('ratingKey')}"})
     root = px_slow.get("root") or {}
-    media_up(a, "plex", px_seen, streams, profiles=px_slow.get("profiles") or [], watched=px_slow.get("watched") or [],
+    media_up(a, "plex", px_seen, streams, profiles=px_slow.get("profiles") or [], watched=px_slow.get("watched") or [], last=px_slow.get("last") or {},
              info={"version": root.get("version"), "server": root.get("friendlyName"), "library": px_slow.get("library") or {}})
 
 
