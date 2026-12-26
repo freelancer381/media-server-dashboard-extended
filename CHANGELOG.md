@@ -5,6 +5,12 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Fixed:
+- Office, seen from close by: the mugs' handles stick out from the cup instead of lying flat against it, and a cup in the hand stays upright. Whoever is on a bean bag lies on it instead of in it. Caps and beanies no longer cover the eyes, and the glasses' arms reach the ears. The coffee machine and the tap no longer run through the window sill.
+- Office: whoever works at the whiteboard stands close enough to write on it, with a marker in the hand, instead of in the air in front of it.
+- Office: the blanket on the couch hangs over the arm instead of going through the legs of whoever sits there, and a headphone's band no longer sticks out of a season's hat.
+- Office: "not reachable" on the host's tag is red instead of green.
+
 ## 1.2.0 - 2026-12-25
 
 Added:
