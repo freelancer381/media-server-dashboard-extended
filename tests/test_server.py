@@ -740,6 +740,7 @@ class Jellyfin(unittest.TestCase):
         server.BY_KIND["jellyfin"] = self.app
         server.jf_slow.clear(); server.jf_slow["at"] = 0
         server.jf_seen.clear()
+        server.watchers.clear(); server.watchers_saved.update(at=0, dirty=False)
 
     def tearDown(self):
         self.srv.shutdown()
@@ -793,6 +794,7 @@ class Plex(unittest.TestCase):
                           "ratingKey": "101", "duration": 1000, "viewOffset": 250,
                           "User": {"id": "1", "title": "Alex"}, "Player": {"title": "Living room TV", "product": "Plex for Android (TV)", "state": "playing"},
                           "Session": {"id": "s1"}}]
+        self.accounts = [{"id": 0, "name": ""}, {"id": 1, "name": "Alex"}, {"id": 2, "name": "Sam"}]
         self.tokens, self.paths = [], []
         outer = self
 
@@ -810,7 +812,7 @@ class Plex(unittest.TestCase):
                 counts = {("1", "1"): 412, ("2", "2"): 64, ("2", "4"): 2210}
                 body = {"/": {"friendlyName": "media", "version": "1.41.2.9200", "machineIdentifier": "abc"},
                         "/status/sessions": {"size": len(outer.sessions), "Metadata": outer.sessions},
-                        "/accounts": {"Account": [{"id": 0, "name": ""}, {"id": 1, "name": "Alex"}, {"id": 2, "name": "Sam"}]},
+                        "/accounts": {"Account": outer.accounts},
                         "/status/sessions/history/all": {"Metadata": [
                             {"type": "episode", "title": "x", "grandparentTitle": "Andor", "parentIndex": 1, "index": 3, "viewedAt": 1762333200, "accountID": 2},
                             {"type": "movie", "title": "Dune", "year": 2021, "viewedAt": 1762287300, "accountID": 1},
@@ -834,6 +836,7 @@ class Plex(unittest.TestCase):
         server.BY_KIND["plex"] = self.app
         server.px_slow.clear(); server.px_slow["at"] = 0
         server.px_seen.clear()
+        server.watchers.clear(); server.watchers_saved.update(at=0, dirty=False)
 
     def tearDown(self):
         self.srv.shutdown()
@@ -857,6 +860,27 @@ class Plex(unittest.TestCase):
         self.assertEqual(server.media_state()["app"], "Plex")  # the statistics show it
         self.assertEqual(server.cinema_key(), "plex")  # alone, Plex gets the projector desk
         self.assertEqual(set(self.tokens), {"tok"})
+
+    def test_watching_board_last_watched_first(self):
+        # eight places: whoever watched last first, those who never did at the end and the rest left off
+        self.accounts += [{"id": 10 + i, "name": f"P{i}"} for i in range(8)]
+        self.sessions = []
+        server.read_plex()
+        self.assertEqual(server.state["cinema"]["profiles"], ["Sam", "Alex", "P0", "P1", "P2", "P3", "P4", "P5"])
+        # someone watching now comes first, also when they had dropped off the board
+        self.sessions = [{"type": "movie", "title": "Arrival", "year": 2016, "ratingKey": "9", "duration": 100, "viewOffset": 0,
+                          "User": {"id": "17", "title": "P7"}, "Player": {"state": "playing"}, "Session": {"id": "s9"}}]
+        server.read_plex()
+        self.assertEqual(server.state["cinema"]["profiles"], ["P7", "Sam", "Alex", "P0", "P1", "P2", "P3", "P4"])
+        # P7 stops halfway: not in Plex's history, but the dashboard saw them, so they stay in front; also after a restart
+        self.sessions = []
+        server.read_plex()
+        self.assertEqual(server.state["cinema"]["profiles"][:3], ["P7", "Sam", "Alex"])
+        with open(server.WATCHERS_FILE, encoding="utf-8") as f:
+            self.assertIn("P7", json.load(f)["Plex"])
+        self.assertIn("P7", server._load_watchers()["Plex"])
+        last = server.last_watched([{"who": "C", "when": 5}, {"who": "B", "when": 9}, {"who": "C", "when": 1}])
+        self.assertEqual(server.board_order(["A", "B", "C"], last, []), ["B", "C", "A"])
 
     def test_new_stream_reaches_the_feed_and_transcoding_shows(self):
         server.read_plex()

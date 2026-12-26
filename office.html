@@ -423,9 +423,15 @@ function fitText(g, text, max) {
 }
 // The TV above the couch shows who is watching: a circle per person that lights up while they watch.
 const BOARD_W = 560, BOARD_H = 260;
+// Up to five people in one row; more go in two rows, the circles smaller so they never overlap.
 function boardCircles(n) {
-  const gap = Math.min(150, (BOARD_W - 80) / Math.max(1, n)), x0 = BOARD_W / 2 - (gap * (n - 1)) / 2;
-  return Array.from({ length: n }, (_, i) => ({ cx: x0 + i * gap, cy: 132, r: 44 }));
+  const rows = n > 5 ? 2 : 1, perRow = Math.ceil(n / rows), gap = Math.min(150, (BOARD_W - 80) / Math.max(1, perRow));
+  const r = Math.min(rows > 1 ? 30 : 44, gap / 2 - 5);
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / perRow), inRow = row < rows - 1 ? perRow : n - perRow * (rows - 1);
+    const x0 = BOARD_W / 2 - (gap * (inRow - 1)) / 2;
+    return { cx: x0 + (i % perRow) * gap, cy: rows > 1 ? 92 + row * 92 : 132, r, name: gap - 10, small: rows > 1 };
+  });
 }
 const board = canvasTexture(BOARD_W * 2, BOARD_H * 2, (g, w, h, d) => {
   g.setTransform(2, 0, 0, 2, 0, 0);
@@ -433,7 +439,7 @@ const board = canvasTexture(BOARD_W * 2, BOARD_H * 2, (g, w, h, d) => {
   g.fillStyle = '#1a1730'; g.fillRect(0, 0, BOARD_W, BOARD_H);
   g.fillStyle = '#f6d77a'; g.font = `600 26px ${font}`; g.fillText('WATCHING', 28, 44);
   if (!d) return;
-  boardCircles(d.viewers.length).forEach(({ cx, cy, r }, i) => {
+  boardCircles(d.viewers.length).forEach(({ cx, cy, r, name, small }, i) => {
     const v = d.viewers[i];
     g.save();
     if (v.watching) { g.shadowColor = '#30d158'; g.shadowBlur = 28; }
@@ -443,8 +449,9 @@ const board = canvasTexture(BOARD_W * 2, BOARD_H * 2, (g, w, h, d) => {
     g.lineWidth = 3; g.strokeStyle = v.watching ? '#9ff5b8' : 'rgba(255,255,255,.22)';
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = v.watching ? '#06240f' : 'rgba(233,236,242,.75)'; g.font = `700 34px ${font}`; g.fillText(v.initials, cx, cy + 2);
-    g.fillStyle = v.watching ? '#e9ecf2' : 'rgba(235,235,245,.6)'; g.font = `500 19px ${font}`; g.fillText(v.name, cx, cy + r + 24);
+    g.fillStyle = v.watching ? '#06240f' : 'rgba(233,236,242,.75)'; g.font = `700 ${Math.round(r * 0.77)}px ${font}`; g.fillText(v.initials, cx, cy + 2);
+    g.fillStyle = v.watching ? '#e9ecf2' : 'rgba(235,235,245,.6)'; g.font = `500 ${small ? 16 : 19}px ${font}`;
+    g.fillText(fitText(g, v.name, name), cx, cy + r + (small ? 17 : 24));
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   });
 });

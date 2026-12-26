@@ -5,6 +5,10 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Fixed:
+- Office: the WATCHING board above the couch no longer piles people on top of each other. With more than five, the circles go in two rows and get a little smaller, and a long name ends in “…” instead of running into the next.
+- The WATCHING board showed the first eight accounts the media server knows (with Plex, the oldest), so people who watch a lot but joined later were never on it. It now shows whoever is watching first, then whoever watched something last; accounts that never watch end up at the back. A media server's history only has what was watched to the end, so the dashboard also remembers when it saw someone watching (in `watchers.json` in the data folder): someone who stopped halfway still counts.
+
 ## 1.2.0 - 2026-12-25
 
 Added:
