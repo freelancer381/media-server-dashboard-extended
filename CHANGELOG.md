@@ -5,6 +5,9 @@ becomes its GitHub release text, so write it for the people who run the dashboar
 
 ## Unreleased
 
+Added:
+- Office: the two posters beside the status board show what comes next: the next movie in Radarr's calendar and the next episode in Sonarr's, with the day. Point at one for the details, click to open it. With nothing on its way they are the popcorn and the film strip as before.
+
 ## 1.2.1 - 2026-12-25
 
 Fixed:
