@@ -573,7 +573,15 @@ for (const sx of [-0.88, 0.88]) {
 }
 const pillow1 = rbox(0.5, 0.42, 0.14, 0.07, '#f5d27a', -1.45, 0.92, -0.08, couch); pillow1.rotation.set(-0.2, 0.25, 0.2);
 const pillow2 = rbox(0.48, 0.4, 0.14, 0.07, '#9cc7ea', 1.45, 0.92, -0.08, couch); pillow2.rotation.set(-0.2, -0.25, -0.18);
-rbox(0.9, 0.06, 1.0, 0.03, '#a8d1c0', 1.15, 0.72, 0.15, couch).rotation.z = -0.05;
+// the blanket hangs over the arm: on the seat it went through the legs of whoever sat there
+{
+  // one piece of cloth, equally thick all along: up the inside of the arm, over it and down the outside
+  const inner = 0.172, thick = 0.028, outer = inner + thick, cloth = new THREE.Shape();
+  cloth.moveTo(-outer, -0.13); cloth.lineTo(-outer, 0); cloth.absarc(0, 0, outer, Math.PI, 0, true); cloth.lineTo(outer, -0.4);
+  cloth.lineTo(inner, -0.4); cloth.lineTo(inner, 0); cloth.absarc(0, 0, inner, 0, Math.PI, false); cloth.lineTo(-inner, -0.13);
+  add(new THREE.ExtrudeGeometry(cloth, { depth: 0.55, curveSegments: 24, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 }), '#a8d1c0', 1.9, 0.83, -0.075, couch);
+  rbox(thick + 0.018, 0.035, 0.566, 0.008, '#f4f1ea', 1.9 + inner + thick / 2, 0.47, 0.2, couch);  // a woven stripe near the edge
+}
 // coffee table with popcorn and magazines
 const ct = group(6.4, 0, -6.2);
 rbox(1.6, 0.1, 0.8, 0.05, '#d9b48c', 0, 0.45, 0, ct);
@@ -598,18 +606,19 @@ for (let i = 0; i < 4; i++) {
 box(3.3, 0.06, 0.06, '#7fa58f', 0, 0.04, 0.38, k);
 rbox(3.55, 0.07, 0.9, 0.02, '#f6f1e8', 0, 0.91, 0.02, k);
 rbox(0.7, 0.04, 0.45, 0.02, '#c9ced6', 0.85, 0.93, 0.05, k);
-cyl(0.025, 0.025, 0.3, '#c9ced6', 0.85, 1.08, -0.2, k);
-torus(0.12, 0.022, Math.PI, '#c9ced6', 0.85, 1.23, -0.08, k).rotation.y = Math.PI / 2;
-const cm = group(-0.95, 0.95, -0.12, k);
+cyl(0.025, 0.025, 0.3, '#c9ced6', 0.85, 1.08, -0.15, k);
+torus(0.12, 0.022, Math.PI, '#c9ced6', 0.85, 1.23, -0.03, k).rotation.y = Math.PI / 2;
+const cm = group(-0.95, 0.95, 0.04, k);
 rbox(0.55, 0.7, 0.45, 0.08, '#3c3f4a', 0, 0.35, 0, cm);
 rbox(0.5, 0.12, 0.4, 0.05, '#c9ced6', 0, 0.72, 0, cm);
-box(0.38, 0.03, 0.22, '#22242c', 0, 0.06, 0.15, cm);
-cyl(0.03, 0.02, 0.1, '#c9ced6', 0, 0.42, 0.2, cm);
-add(new THREE.CylinderGeometry(0.1, 0.09, 0.2, 20), mat('#bfe2ff', { transparent: true, opacity: 0.45, roughness: 0.1 }), 0, 0.18, 0.15, cm);
+box(0.38, 0.03, 0.22, '#22242c', 0, 0.015, 0.29, cm);
+rbox(0.14, 0.08, 0.16, 0.02, '#3c3f4a', 0, 0.42, 0.26, cm);
+cyl(0.03, 0.02, 0.07, '#c9ced6', 0, 0.35, 0.3, cm);
+add(new THREE.CylinderGeometry(0.1, 0.09, 0.2, 20), mat('#bfe2ff', { transparent: true, opacity: 0.45, roughness: 0.1 }), 0, 0.13, 0.3, cm);
 for (const [dx, c] of [[-0.15, '#7ee08a'], [0, '#ff6b5e'], [0.15, '#ffd166']]) ball(0.022, c, dx, 0.58, 0.23, cm).castShadow = false;
 for (const [dx, c] of [[0.1, '#ffffff'], [0.3, '#f7b8d4'], [0.5, '#a8d8ff']]) {
   cyl(0.065, 0.06, 0.14, c, dx - 0.3, 1.02, 0.25, k);
-  torus(0.04, 0.012, Math.PI * 2, c, dx - 0.23, 1.02, 0.25, k).rotation.y = Math.PI / 2;
+  torus(0.04, 0.012, Math.PI * 2, c, dx - 0.23, 1.02, 0.25, k);
 }
 const bowl = add(new THREE.SphereGeometry(0.22, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#f2f0ea', { side: THREE.DoubleSide }), 1.45, 1.17, 0.1, k);
 for (const [dx, dz, c] of [[-0.06, 0, '#f2c94c'], [0.07, 0.04, '#e8473c'], [0, -0.07, '#8fd06a'], [0.05, -0.02, '#f39b4c']]) ball(0.08, c, 1.45 + dx, 1.05, 0.1 + dz, k);
@@ -749,7 +758,7 @@ const desks = DESKS.map(([x, z], i) => {
   if (prop === 'plant') { cyl(0.09, 0.07, 0.14, '#f0c7a8', -0.95, 0.87, -0.25, d); ball(0.11, '#6fbf8f', -0.95, 1.02, -0.25, d); ball(0.08, '#82cfa0', -0.9, 1.1, -0.22, d); }
   if (prop === 'lamp') { cyl(0.1, 0.1, 0.03, '#3a3f52', -0.95, 0.82, -0.3, d); const arm = cyl(0.015, 0.015, 0.5, '#3a3f52', -0.92, 1.05, -0.25, d); arm.rotation.z = -0.3; add(new THREE.ConeGeometry(0.12, 0.16, 20, 1, true), mat('#f6d77a', { side: THREE.DoubleSide }), -0.8, 1.27, -0.2, d).rotation.z = 0.9; }
   if (prop === 'books') { for (let j = 0; j < 3; j++) rbox(0.38, 0.07, 0.26, 0.01, ['#e05d5d', '#4f86e0', '#3fae7a'][j], -0.9, 0.84 + j * 0.07, -0.2, d).rotation.y = j * 0.15; }
-  if (prop === 'mug') { cyl(0.07, 0.06, 0.14, '#ffffff', -0.85, 0.88, -0.05, d); torus(0.045, 0.012, Math.PI * 2, '#ffffff', -0.78, 0.88, -0.05, d).rotation.y = Math.PI / 2; box(0.3, 0.01, 0.4, '#ffffff', -0.85, 0.815, -0.3, d).rotation.y = 0.3; }
+  if (prop === 'mug') { cyl(0.07, 0.06, 0.14, '#ffffff', -0.85, 0.88, -0.05, d); torus(0.045, 0.012, Math.PI * 2, '#ffffff', -0.78, 0.88, -0.05, d); box(0.3, 0.01, 0.4, '#ffffff', -0.85, 0.815, -0.3, d).rotation.y = 0.3; }
   // office chair: five-star base with wheels, gas lift, seat, back and armrests
   const chair = group(x, 0, z + 0.95);
   const chairC = '#c9c3dc';
@@ -1088,6 +1097,7 @@ function updateDataCenter(d) {
   dcTag.querySelector('.dot').className = 'dot ' + (issues.some((a) => a.level === 'error') ? 'error' : issues.length ? 'warning' : '');
   dcTag.querySelector('b').textContent = s.host || 'Proxmox host';
   dcTag.querySelector('span').textContent = `CPU ${dcState.cpu}% · Mem ${Math.round(dcState.mem)}% · ↓ ${fmtMbit(last(h.rx))}`;
+  dcTag.querySelector('span').classList.toggle('out', !!d.proxmox && d.proxmox.ok === false);  // red, not the green of a reading
   if (d.proxmox && d.proxmox.ok === false) {
     // the host is gone: every rack segment glows red and the tag says so
     for (const r of racks) r.segs.forEach((seg) => { seg.material = segLit[segLit.length - 1]; });
@@ -1188,7 +1198,7 @@ const BREAKS = [
 const CORRIDOR = CORRIDOR_X, AISLES = [-2.3, 3.4];
 // The office has six desks. Further staff work standing at the whiteboard on the left wall and have break
 // spots of their own, so nobody shares a place (sharing made them stand inside each other).
-const BOARD_SPOTS = [-3.8, -3.0, -1.5, -0.7, 0.1].map((z) => ({ at: [-11.0, z], face: -Math.PI / 2, pose: 'stand' }));
+const BOARD_SPOTS = [-3.8, -3.0, -1.5, -0.7, 0.1].map((z) => ({ at: [-11.32, z], face: -Math.PI / 2, pose: 'stand' }));
 const faceTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 const EXTRA_BREAKS = [
   { at: [2.5, -7.55], face: Math.PI, pose: 'coffee' },
@@ -1272,14 +1282,16 @@ function accessory(p) {
       if (s.extra === 'frames') { rim.rotation.z = Math.PI / 4; rim.scale.set(1.2, 0.95, 1); }
       rim.userData.noOutline = true;
       add(cached('lens', () => new THREE.CircleGeometry(0.064, 24)), lens, sx, 0.025, 0.263, head, false);
-      const arm = box(0.012, 0.014, 0.24, frameC, Math.sign(sx) * 0.245, 0.04, 0.14, head);
-      arm.rotation.y = Math.sign(sx) * 0.12; arm.userData.noOutline = true;
+      const arm = box(0.012, 0.014, 0.25, frameC, Math.sign(sx) * 0.229, 0.04, 0.14, head);
+      arm.rotation.y = -Math.sign(sx) * 0.4; arm.userData.noOutline = true;
     }
     box(0.07, 0.016, 0.016, frameC, 0, 0.04, 0.268, head).userData.noOutline = true;
   }
   if (s.extra === 'headphones') {
-    torus(0.3, 0.03, Math.PI, '#2c3140', 0, 0.02, 0, head); // band over the top, ear to ear
-    torus(0.285, 0.022, Math.PI * 0.6, '#ef8fb5', 0, 0.02, 0, head).rotation.z = Math.PI * 0.2;
+    if (!edition || !edition.covers(p)) {  // under a season's hat only the ear cups show
+      torus(0.3, 0.03, Math.PI, '#2c3140', 0, 0.02, 0, head); // band over the top, ear to ear
+      torus(0.285, 0.022, Math.PI * 0.6, '#ef8fb5', 0, 0.02, 0, head).rotation.z = Math.PI * 0.2;
+    }
     for (const sx of [-0.29, 0.29]) {
       cyl(0.095, 0.095, 0.08, '#ef8fb5', sx, 0, 0, head).rotation.z = Math.PI / 2;
       cyl(0.07, 0.07, 0.02, '#2c3140', sx * 1.16, 0, 0, head).rotation.z = Math.PI / 2;
@@ -1291,17 +1303,19 @@ function accessory(p) {
   }
   if (edition) { edition.hat(p); return; }  // everyone wears the season's hat instead of their own
   if (s.extra === 'beanie') {
-    // knitted beanie pulled down over the hair: a dome, a folded ribbed brim and a pom-pom
-    const dome = ball(0.315, '#f2c94c', 0, 0.1, -0.03, head); dome.scale.set(1, 0.92, 1.02);
-    const brim = add(cached('beanieBrim', () => new THREE.CylinderGeometry(0.305, 0.31, 0.11, 36, 1, true)), mat('#e0b030', { side: THREE.DoubleSide }), 0, 0.07, -0.03, head);
-    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; box(0.012, 0.1, 0.012, '#c99a1f', Math.sin(a) * 0.312, 0.07, Math.cos(a) * 0.312 - 0.03, head).userData.noOutline = true; }
-    ball(0.085, '#ffffff', 0, 0.4, -0.03, head);
+    // knitted beanie pushed back over the hair: a dome, a folded ribbed brim and a pom-pom, off the eyes
+    const hat = group(0, 0.07, -0.03, head); hat.rotation.x = -0.3;
+    add(cached('beanieDome', () => new THREE.SphereGeometry(0.31, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)), '#f2c94c', 0, 0, 0, hat).scale.y = 1.03;
+    add(cached('beanieBrim', () => new THREE.CylinderGeometry(0.31, 0.315, 0.11, 36, 1, true)), mat('#e0b030', { side: THREE.DoubleSide }), 0, 0, 0, hat);
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; box(0.012, 0.1, 0.012, '#c99a1f', Math.sin(a) * 0.317, 0, Math.cos(a) * 0.317, hat).userData.noOutline = true; }
+    ball(0.085, '#ffffff', 0, 0.33, 0, hat);
   }
   if (s.extra === 'cap') {
-    const crown = ball(0.305, '#2f6fd6', 0, 0.06, -0.02, head); crown.scale.set(1, 0.72, 1.02);
-    const brim = rbox(0.34, 0.03, 0.22, 0.015, '#2f6fd6', 0, 0.09, 0.3, head); brim.rotation.x = 0.12;
-    ball(0.03, '#1f55b0', 0, 0.28, -0.02, head);
-    box(0.12, 0.08, 0.01, '#ffffff', 0, 0.16, 0.285, head).rotation.x = -0.35;
+    const hat = group(0, 0.08, -0.02, head); hat.rotation.x = -0.2;  // back on the head, off the eyes
+    add(cached('capCrown', () => new THREE.SphereGeometry(0.305, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)), '#2f6fd6', 0, 0, 0, hat).scale.set(1, 0.72, 1.02);
+    const brim = rbox(0.34, 0.03, 0.22, 0.015, '#2f6fd6', 0, 0.02, 0.36, hat); brim.rotation.x = 0.25;
+    ball(0.03, '#1f55b0', 0, 0.22, 0, hat);
+    box(0.12, 0.08, 0.01, '#ffffff', 0, 0.087, 0.288, hat).rotation.x = -0.6;
   }
 }
 
@@ -1385,11 +1399,16 @@ function makePerson(name, i) {
   // things they hold on a break
   p.cup = group(0, -0.3, 0.06, p.elbowR);
   cyl(0.06, 0.05, 0.13, '#ffffff', 0, 0, 0, p.cup);
-  torus(0.035, 0.01, Math.PI * 2, '#ffffff', 0.065, 0, 0, p.cup).rotation.y = Math.PI / 2;
+  torus(0.035, 0.01, Math.PI * 2, '#ffffff', 0.065, 0, 0, p.cup);
   p.paddle = group(0, -0.36, 0.05, p.elbowR);
   cyl(0.14, 0.14, 0.025, i % 2 ? '#2f6fd6' : '#d64b4b', 0, -0.12, 0, p.paddle).rotation.x = Math.PI / 2;
   rbox(0.05, 0.14, 0.03, 0.015, '#c99a63', 0, 0.02, 0, p.paddle);
-  p.cup.visible = p.paddle.visible = false;
+  p.marker = group(0, -0.27, 0.05, p.elbowR);  // for the whiteboard: held like a pen, the tip away from the hand
+  p.marker.rotation.x = 0.6;
+  cyl(0.022, 0.022, 0.16, '#f4f5fa', 0, -0.03, 0, p.marker);
+  cyl(0.023, 0.023, 0.05, ['#e05d5d', '#4f86e0', '#3fae7a'][i % 3], 0, 0.06, 0, p.marker);
+  cyl(0.02, 0.008, 0.05, ['#e05d5d', '#4f86e0', '#3fae7a'][i % 3], 0, -0.13, 0, p.marker);
+  p.cup.visible = p.paddle.visible = p.marker.visible = false;
   cartoon(root);
 
   const label = document.createElement('div');
@@ -1496,10 +1515,11 @@ function animate(p, dt, t) {
   const pose = p.pose?.pose;
   p.cup.visible = pose === 'coffee';
   p.paddle.visible = pose === 'pingpong';
+  p.marker.visible = pose === 'stand';
   // blink now and then
   const blink = ((t + p.phase * 3) % 4.3) < 0.12;
   for (const e of p.eyes) e.scale.y = e.userData.sy * (blink ? 0.12 : 1);
-  body.rotation.x = 0; body.position.y = 0;
+  body.rotation.x = 0; body.position.y = body.position.z = 0;
   p.shoulderL.rotation.z = p.shoulderR.rotation.z = 0;
   p.elbowL.rotation.x = p.elbowR.rotation.x = -0.15;
   head.rotation.set(0, Math.sin(t * 0.4 + p.phase) * 0.15, 0);
@@ -1538,7 +1558,7 @@ function animate(p, dt, t) {
   const sitting = pose === 'type' || pose === 'couch' || pose === 'armchair' || pose === 'beanbag';
   p.hipL.rotation.x = p.hipR.rotation.x = sitting ? -Math.PI / 2 : 0;
   p.kneeL.rotation.x = p.kneeR.rotation.x = sitting ? Math.PI / 2 : 0;
-  body.position.y = pose === 'type' ? -0.08 : pose === 'couch' || pose === 'armchair' ? 0.02 : pose === 'beanbag' ? -0.18 : Math.sin(t * 1.6 + p.phase) * 0.008;
+  body.position.y = pose === 'type' ? -0.08 : pose === 'couch' || pose === 'armchair' ? 0.02 : pose === 'beanbag' ? 0.05 : Math.sin(t * 1.6 + p.phase) * 0.008;
   if (pose === 'type') {
     p.shoulderL.rotation.x = -0.55 + Math.sin(t * 15 + p.phase) * 0.06;
     p.shoulderR.rotation.x = -0.55 + Math.sin(t * 15 + p.phase + 1.7) * 0.06;
@@ -1548,9 +1568,9 @@ function animate(p, dt, t) {
   } else if (pose === 'stand') {
     // working at the whiteboard: writing with the right hand, the left one on the hip now and then
     const write = Math.sin(t * 3.2 + p.phase);
-    p.shoulderR.rotation.x = -2.1 + write * 0.12;
+    p.shoulderR.rotation.x = -1.85 + write * 0.1;
     p.shoulderR.rotation.z = -0.15 + Math.sin(t * 1.3 + p.phase) * 0.2;
-    p.elbowR.rotation.x = -0.5;
+    p.elbowR.rotation.x = -0.3 - write * 0.1;  // up and down along the board, the tip stays on it
     p.shoulderL.rotation.z = 0.35; p.elbowL.rotation.x = -0.9;
     head.rotation.set(-0.1, Math.sin(t * 0.6 + p.phase) * 0.1, 0);
   } else if (pose === 'pingpong') {
@@ -1566,9 +1586,11 @@ function animate(p, dt, t) {
     p.shoulderL.rotation.x = 0;
     p.shoulderR.rotation.x = -0.35 - sip * 0.35;
     p.elbowR.rotation.x = -1.7 - sip * 0.6;
+    p.cup.rotation.x = -(p.shoulderR.rotation.x + p.elbowR.rotation.x) - sip * 0.5;  // upright in the hand, tipped to drink
     head.rotation.x = -sip * 0.15;
   } else if (pose === 'beanbag') {
     body.rotation.x = -0.3;
+    body.position.z = 0.4;  // forward on the bag, so they lie on it with their legs out instead of inside it
     p.hipL.rotation.x = p.hipR.rotation.x = -1.25;
     p.kneeL.rotation.x = p.kneeR.rotation.x = 0.9;
     p.shoulderL.rotation.x = p.shoulderR.rotation.x = -2.6;
