@@ -680,9 +680,13 @@ def read_arr(kind):
         if movies:
             when = next((d for d in (c2.get("digitalRelease"), c2.get("physicalRelease"), c2.get("inCinemas")) if d and d >= now), None)
             if when:
-                upcoming.append({"kind": "Movie", "title": c2.get("title"), "when": when})
+                # no title in the link: it isn't in the media server yet, so it opens in Radarr
+                upcoming.append({"kind": "Movie", "title": c2.get("title"), "when": when, "name": c2.get("title"), "sub": "", "poster": poster(c2),
+                                 "open": open_link("movie", "", c2.get("year"), c2.get("titleSlug"))})
         elif c2.get("airDateUtc"):
-            upcoming.append({"kind": "Episode", "title": f"{(c2.get('series') or {}).get('title', '')} {ep(c2)}".strip(), "when": c2["airDateUtc"]})
+            show = c2.get("series") or {}
+            upcoming.append({"kind": "Episode", "title": f"{show.get('title', '')} {ep(c2)}".strip(), "when": c2["airDateUtc"], "name": show.get("title") or "", "sub": ep(c2),
+                             "poster": poster(show), "open": open_link("show", show.get("title"), show.get("year"), show.get("titleSlug"))})
 
     keys = {(r.get("title"), r.get("sub"), r.get("when")) for r in recent}
     old = arr_seen.get(kind)

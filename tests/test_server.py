@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -291,6 +292,34 @@ class LocalHost(unittest.TestCase):
                 server.history[k].clear(); server.history[k].extend(v)
             server.state["system"] = saved[1]
             server.local_cpu.clear(); server.local_cpu.update(saved[2])
+
+
+class ComingUp(unittest.TestCase):
+    """The posters in the office with what comes next."""
+
+    ART = [{"coverType": "poster", "remoteUrl": "https://artworks.thetvdb.com/p.jpg"}]
+
+    def read(self, kind, answers):
+        asked = []
+
+        def get(a, path):
+            asked.append(path)
+            return next((v(path) if callable(v) else v for k, v in answers.items() if path.startswith(k)), {})
+
+        app = {"name": kind.title(), "kind": kind}
+        with mock.patch.dict(server.BY_KIND, {kind: app}), mock.patch.object(server, "app_get", get), mock.patch.dict(server.arr_slow, clear=True), \
+                mock.patch.dict(server.arr_seen, clear=True), mock.patch.dict(server.state):
+            server.read_arr(kind)
+            return server.state[kind], asked
+
+    def test_what_comes_has_a_poster_and_a_link(self):
+        got, _ = self.read("sonarr", {"system": {}, "health": [], "rootfolder": [], "wanted": {}, "series": [], "history": {"records": []}, "calendar": [
+            {"seasonNumber": 2, "episodeNumber": 5, "airDateUtc": "2099-01-01T20:00:00Z", "series": {"title": "Show", "titleSlug": "show", "images": self.ART}}, {"hasFile": True}]})
+        self.assertEqual([(u["title"], u["name"], u["sub"], u["poster"]) for u in got["upcoming"]], [("Show S02E05", "Show", "S02E05", self.ART[0]["remoteUrl"])])
+        got, _ = self.read("radarr", {"system": {}, "health": [], "rootfolder": [], "wanted": {}, "movie": [], "history": {"records": []}, "calendar": [
+            {"title": "Film", "year": 2099, "titleSlug": "film-1", "digitalRelease": "2099-01-01T00:00:00Z", "images": self.ART}]})
+        self.assertEqual([(u["name"], u["poster"]) for u in got["upcoming"]], [("Film", self.ART[0]["remoteUrl"])])
+        self.assertIn("title=&", got["upcoming"][0]["open"])  # not in the media server yet: straight to Radarr
 
 
 class HiddenProblems(unittest.TestCase):

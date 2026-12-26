@@ -495,18 +495,67 @@ function showPosters(items) {
 rbox(0.12, 2.5, 1.7, 0.03, '#fbfaf6', -11.95, 1.25, 4.1);
 rbox(0.06, 2.3, 1.5, 0.02, '#efe9df', -11.88, 1.2, 4.1);
 ball(0.06, '#c9a24b', -11.82, 1.15, 3.55);
-function poster(z, top, bottom, emoji) {
-  const tex = canvasTexture(200, 280, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(1, bottom);
+// Two posters beside the status board: what comes next according to Radarr and Sonarr, with the day it comes.
+// The day goes below the picture, as a poster often has its title at the bottom. With nothing on its way they are just posters.
+const SOON_W = 1.16, SOON_H = SOON_W * 1.8, SOON_Y = 2.05;
+const soonPosters = [[-5.45, '#0f4c5c', '#5fcdb4', '🍿'], [-6.95, '#3a2a6b', '#e0607e', '🎞️']].map(([z, top, bottom, emoji]) => {
+  const p = { item: null, image: null, key: '' };
+  p.map = canvasTexture(400, 720, (g, w, H) => {
+    const h = p.item ? 600 : H;  // the picture; the day has the rest
+    const font = '-apple-system, Helvetica, sans-serif', gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, top); gr.addColorStop(1, bottom);
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.font = '96px serif'; g.textAlign = 'center'; g.fillText(emoji, w / 2, 160);
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(40, 210, 120, 10); g.fillRect(60, 232, 80, 8);
+    g.textAlign = 'center';
+    if (!p.item) {
+      g.font = '190px serif'; g.fillStyle = '#fff'; g.fillText(emoji, w / 2, 390);
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(80, 540, 240, 20); g.fillRect(120, 584, 160, 16);
+      return;
+    }
+    if (p.image) {  // fills the poster, whatever its shape
+      const s = Math.max(w / p.image.width, h / p.image.height), iw = p.image.width * s, ih = p.image.height * s;
+      g.drawImage(p.image, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    } else {
+      g.fillStyle = '#fff'; g.font = `700 44px ${font}`;
+      const lines = [''];
+      for (const word of p.item.name.split(/\s+/)) { const l = lines[lines.length - 1]; if (l && g.measureText(`${l} ${word}`).width > w - 50) lines.push(word); else lines[lines.length - 1] = l ? `${l} ${word}` : word; }
+      lines.slice(0, 6).forEach((l, i) => g.fillText(fitText(g, l, w - 40), w / 2, 130 + i * 54));
+    }
+    g.fillStyle = '#10121f'; g.fillRect(0, h, w, H - h);
+    g.fillStyle = '#f6d77a'; g.font = `600 27px ${font}`; g.fillText(fitText(g, ['COMING UP', p.item.sub].filter(Boolean).join(' · '), w - 30), w / 2, h + 42);
+    g.fillStyle = '#fff'; g.font = `700 50px ${font}`; g.fillText(p.day, w / 2, h + 98);
   });
-  rbox(0.08, 1.5, 1.1, 0.02, '#2c2c34', -11.97, 2.0, z);
-  plane(0.95, 1.33, new THREE.MeshStandardMaterial({ map: tex }), -11.92, 2.0, z, Math.PI / 2);
+  rbox(0.08, SOON_H + 0.12, SOON_W + 0.12, 0.02, '#2c2c34', -11.97, SOON_Y, z);
+  p.mesh = plane(SOON_W, SOON_H, new THREE.MeshStandardMaterial({ map: p.map, roughness: 0.55 }), -11.92, SOON_Y, z, Math.PI / 2);
+  p.mesh.userData.poster = null;
+  return p;
+});
+const titlePosters = [...wallPosters, ...soonPosters];  // the ones to point at and open
+// The day something comes, in words. A movie comes on a date, wherever you are; an episode at a moment.
+function dayOf(u) {
+  const at = u.kind === 'Movie' ? new Date(`${u.when.slice(0, 10)}T12:00:00`) : new Date(u.when), midnight = (t) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(at) - midnight(Date.now())) / 86400000);
+  return days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 7 ? at.toLocaleDateString('en-GB', { weekday: 'long' }) : at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
-poster(-6.8, '#3a2a6b', '#e0607e', '🎞️');
-poster(-5.3, '#0f4c5c', '#5fcdb4', '🍿');
+// The next movie and the next episode; without one of the two, the next other title. The first to come hangs in front.
+function showSoon(movies, episodes) {
+  const early = (list) => (list || []).filter((u) => u.name && u.when).sort((a, b) => a.when.localeCompare(b.when)), m = early(movies), e = early(episodes);
+  const next = [m[0], e[0]].filter(Boolean), other = early([...m, ...e]).find((u) => next.every((n) => n.name !== u.name));
+  if (next.length === 1 && other) next.push(other);
+  early(next).concat(null, null).slice(0, 2).forEach((u, i) => {
+    const p = soonPosters[i], day = u ? dayOf(u) : '', key = u ? JSON.stringify([u.name, u.sub, u.poster, day]) : '';
+    p.mesh.userData.open = u && u.open;
+    if (key === p.key) return;
+    const time = u && u.kind !== 'Movie' ? ` ${new Date(u.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '';
+    p.mesh.userData.poster = u ? `${u.name}${u.sub ? ` (${u.sub})` : ''}\nComing up: ${day}${time}${u.open ? '\n\nClick to open ↗' : ''}` : null;
+    if (!u || !p.item || u.poster !== p.item.poster) p.image = null;
+    Object.assign(p, { key, day, item: u });
+    p.map.redraw();
+    if (!u || !u.poster || p.image) return;
+    const img = new Image();
+    img.onload = () => { if (p.key === key) { p.image = img; p.map.redraw(); } };
+    img.src = '/poster?u=' + encodeURIComponent(u.poster);
+  });
+}
 // a big digital clock, centred between the whiteboard and the door
 const clockFace = canvasTexture(512, 200, (g, w, h, text) => {
   g.fillStyle = '#141a2e'; g.fillRect(0, 0, w, h);
@@ -549,7 +598,7 @@ function monstera(x, z, s = 1) {
 const beforeCorner = scene.children.length;
 monstera(11.2, -8.2, 1.2);
 const cornerPlant = scene.children.slice(beforeCorner);  // makes room for what a season puts there
-bush(-11.3, -5.6); snake(-0.95, -8.5, 0.7); bush(11.2, 8.2, 1.1); snake(-0.2, 8.4, 1.1); monstera(11.3, 1.4, 0.9); bush(-11.3, 3.4, 0.8);
+bush(-11.3, -8.3); snake(-0.95, -8.5, 0.7); bush(11.2, 8.2, 1.1); snake(-0.2, 8.4, 1.1); monstera(11.3, 1.4, 0.9); bush(-11.3, 3.4, 0.8);
 
 // ---------- break room ----------
 const rug = canvasTexture(512, 320, (g, w, h) => {
@@ -1861,6 +1910,7 @@ function render(d) {
     return { name, initials: name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), watching: !!st, title: st && st.title };
   });
   showPosters(recent);
+  showSoon(d.radarr.upcoming, d.sonarr.upcoming);
   const key = JSON.stringify(viewers);
   if (key !== board.key) { board.key = key; board.redraw({ viewers }); }
   board.viewers = viewers;
@@ -2187,7 +2237,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   pointer.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
   ray.setFromCamera(pointer, camera);
-  const hit = ray.intersectObjects([...Object.values(people).filter((p) => p.root.visible).map((p) => p.root), ...parcels.filter((b) => b.visible), ...wallPosters.map((p) => p.mesh), boardScreen], true)[0];
+  const hit = ray.intersectObjects([...Object.values(people).filter((p) => p.root.visible).map((p) => p.root), ...parcels.filter((b) => b.visible), ...titlePosters.map((p) => p.mesh), boardScreen], true)[0];
   if (hit && hit.object === boardScreen) {
     const px = hit.uv.x * BOARD_W, py = (1 - hit.uv.y) * BOARD_H, viewers = board.viewers || [];
     const i = boardCircles(viewers.length).findIndex(({ cx, cy, r }) => Math.hypot(px - cx, py - cy) <= r + 4);
@@ -2213,7 +2263,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   pointer.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
   ray.setFromCamera(pointer, camera);
-  let o = (ray.intersectObjects([...Object.values(people).filter((p) => p.root.visible).map((p) => p.root), ...wallPosters.map((p) => p.mesh)], true)[0] || {}).object;
+  let o = (ray.intersectObjects([...Object.values(people).filter((p) => p.root.visible).map((p) => p.root), ...titlePosters.map((p) => p.mesh)], true)[0] || {}).object;
   if (o && o.userData.open) return window.open(o.userData.open, '_blank', 'noopener');  // a poster: the title in Plex/Jellyfin
   while (o && !o.userData.person) o = o.parent;
   if (o) openApp(o.userData.person.name);
