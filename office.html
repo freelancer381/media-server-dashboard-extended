@@ -1854,7 +1854,7 @@ function render(d) {
   updateBoard(d);
   const streams = d.cinema.streams || [];
   const recent = [...(d.radarr.recent || []).map((m) => ({ title: m.title, sub: m.year ? String(m.year) : '', poster: m.poster, when: m.when, open: m.open })),
-    ...(d.sonarr.recent || []).map((m) => ({ title: m.title, sub: m.sub || '', poster: m.poster, when: m.when, open: m.open }))]
+    ...(d.sonarr.newest || d.sonarr.recent || []).map((m) => ({ title: m.title, sub: m.sub || '', poster: m.poster, when: m.when, open: m.open }))]
     .sort((a, b) => String(b.when).localeCompare(String(a.when))).slice(0, 4);
   const viewers = (d.cinema.profiles || []).map((name) => {
     const st = streams.find((x) => x.who === name);

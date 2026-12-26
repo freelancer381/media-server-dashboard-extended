@@ -641,6 +641,8 @@ def read_arr(kind):
                 "history": get(f"history?pageSize=8&eventType=3&sortKey=date&sortDirection=descending&{include}"),
                 "calendar": get(f"calendar?start={start.strftime(fmt)}&end={end.strftime(fmt)}" + ("" if movies else "&includeSeries=true")),
             }
+            if not movies and len({h.get("seriesId") for h in slow["history"].get("records", [])}) < 4:  # a season at once: look further back for other shows
+                slow["further"] = get("history?pageSize=100&eventType=3&sortKey=date&sortDirection=descending&includeEpisode=true")
             slow["nerd"] = library_details(slow["items"], movies, slow["roots"])
             arr_slow[kind] = slow
     except FAIL:
@@ -648,9 +650,8 @@ def read_arr(kind):
         arr_slow.pop(kind, None)
         return
 
-    ep = lambda e: f"S{e.get('seasonNumber', 0):02d}E{e.get('episodeNumber', 0):02d}"
-
-    items = slow["items"]
+    ep = episode_number
+    items, newest = slow["items"], []
     if movies:
         have = [m for m in items if m.get("hasFile")]
         have.sort(key=lambda m: (m.get("movieFile") or {}).get("dateAdded") or m.get("added") or "", reverse=True)
@@ -670,6 +671,7 @@ def read_arr(kind):
             "quality": ((h.get("quality") or {}).get("quality") or {}).get("name"), "when": h.get("date"),
             "open": open_link("show", (h.get("series") or {}).get("title") or "", (h.get("series") or {}).get("year"), (h.get("series") or {}).get("titleSlug")),
         } for h in slow["history"].get("records", [])]
+        newest = newest_shows((slow.get("further") or slow["history"]).get("records", []), items)
         library = {"total": len(items), "have": sum(stat(s, "episodeFileCount") for s in items), "episodes": sum(stat(s, "episodeCount") for s in items), "size": sum(stat(s, "sizeOnDisk") for s in items)}
 
     upcoming = []
@@ -694,10 +696,35 @@ def read_arr(kind):
     arr_seen[kind] = keys | (old or set())
     state[kind] = {
         "ok": True, "version": slow["status"].get("version"), "library": library, "missing": slow["missing"].get("totalRecords", 0),
-        "recent": recent, "upcoming": upcoming,
+        "recent": recent, "newest": newest, "upcoming": upcoming,
         "health": [{"level": h.get("type"), "message": h.get("message")} for h in slow["health"]],
         "roots": [{"path": r.get("path"), "ok": r.get("accessible", True)} for r in slow["roots"]], "nerd": slow.get("nerd"),
     }
+
+
+def episode_number(e):
+    return f"S{e.get('seasonNumber', 0):02d}E{e.get('episodeNumber', 0):02d}"
+
+
+def newest_shows(records, series, n=8):
+    """The shows with the newest episodes, each show once: a whole season at once would fill every poster in the office."""
+    by_id, shows = {s.get("id"): s for s in series}, {}
+    for h in records:  # newest first
+        shows.setdefault(h.get("seriesId"), []).append(h)
+    out = []
+    for sid, hs in list(shows.items())[:n]:
+        s, first = by_id.get(sid) or hs[0].get("series") or {}, hs[0]
+        day = first.get("date") or ""
+        try:
+            since = (datetime.strptime(day[:19], "%Y-%m-%dT%H:%M:%S") - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            since = day
+        more = len({h.get("episodeId") for h in hs if (h.get("date") or "") >= since} - {first.get("episodeId")})
+        e = first.get("episode")
+        out.append({"title": s.get("title") or first.get("sourceTitle"), "poster": poster(s), "when": first.get("date"),
+                    "sub": (episode_number(e) + " " + (e.get("title") or "") if e else "").strip() + (f" and {more} more" if more else ""),
+                    "open": open_link("show", s.get("title"), s.get("year"), s.get("titleSlug"))})
+    return out
 
 
 def library_details(items, movies, roots):
